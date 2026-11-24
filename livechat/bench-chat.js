@@ -45,7 +45,32 @@ const FONTES_LISTA = ['Lemon Milk', 'Montserrat', 'Inter', 'Poppins', 'Bebas Neu
 
 const LAYOUTS = ['cartao', 'classico', 'bolha', 'faixa', 'texto'];
 
+/* cores, selo e tempo próprios para cada tipo de mensagem */
+const CATEGORIAS = ['comum', 'membroCanal', 'moderador', 'superchat', 'novoMembro', 'presente'];
+const CORES_TIPO = ['fundo1', 'fundo2', 'destaque', 'nome', 'texto', 'etiqueta', 'etiquetaTexto', 'anel'];
+function tipoPadrao(fundo1, fundo2, destaque, nome, texto, etiqueta, etiquetaTexto, anel) {
+  return { ativo: false, rotulo: '', tempo: -1, fundo1, fundo2, destaque, nome, texto, etiqueta, etiquetaTexto, anel };
+}
+const TIPOS_PADRAO = {
+  comum:       tipoPadrao('#21172F', '#170F23', '#FFE500', '#FFE500', '#F5F2F9', '#30243D', '#F5F2F9', '#4A3D5C'),
+  membroCanal: tipoPadrao('#2E1F4A', '#1A1029', '#B18CFF', '#C9AEFF', '#F5F2F9', '#B18CFF', '#170F23', '#B18CFF'),
+  moderador:   tipoPadrao('#16233D', '#0E1626', '#5AA9FF', '#8CC4FF', '#F5F2F9', '#5AA9FF', '#0E1626', '#5AA9FF'),
+  superchat:   tipoPadrao('#3A2E05', '#1E1803', '#FFE500', '#FFE500', '#FFFBE6', '#FFE500', '#170F23', '#FFE500'),
+  novoMembro:  tipoPadrao('#0F3530', '#0A201D', '#1FC9AA', '#5BE3C9', '#F2FFFC', '#1FC9AA', '#0A201D', '#1FC9AA'),
+  presente:    tipoPadrao('#3D1530', '#220C1B', '#FF7AB6', '#FFA3CE', '#FFF2F8', '#FF7AB6', '#220C1B', '#FF7AB6'),
+};
+function categoria(m) {
+  if (m.tipo === 'superchat' || m.tipo === 'sticker') return 'superchat';
+  if (m.tipo === 'presente') return 'presente';
+  if (m.tipo === 'membro') return 'novoMembro';
+  const s = m.selos || [];
+  if (s.includes('dono') || s.includes('mod')) return 'moderador';
+  if (s.includes('membro')) return 'membroCanal';
+  return 'comum';
+}
+
 const ESTILO_PADRAO = {
+  tipos: TIPOS_PADRAO,
   layout: 'cartao',
   posicao: 'inf-esq', margemX: 64, margemY: 56,
   escala: 100, largura: 1056, tamMsg: 33, tamNome: 17, tamAvatar: 74, linhasMax: 4,
@@ -102,8 +127,22 @@ const ESTILOS_PRONTOS = {
   },
 };
 
+function estiloPadrao() { return JSON.parse(JSON.stringify(ESTILO_PADRAO)); }
+function validarTipos(entrada, destino) {
+  for (const cat of CATEGORIAS) {
+    const e = entrada && entrada[cat];
+    if (!e || typeof e !== 'object') continue;
+    const d = destino[cat] || (destino[cat] = JSON.parse(JSON.stringify(TIPOS_PADRAO[cat])));
+    if ('ativo' in e) d.ativo = !!e.ativo;
+    if ('rotulo' in e) d.rotulo = String(e.rotulo == null ? '' : e.rotulo).slice(0, 30);
+    if ('tempo' in e) { const x = Number(e.tempo); if (Number.isFinite(x)) d.tempo = Math.round(Math.min(600, Math.max(-1, x))); }
+    for (const c of CORES_TIPO) if (/^#[0-9a-f]{6}$/i.test(e[c])) d[c] = String(e[c]).toUpperCase();
+  }
+  return destino;
+}
 function validarEstilo(entrada, destino) {
   for (const [k, v] of Object.entries(entrada || {})) {
+    if (k === 'tipos') { validarTipos(v, destino.tipos || (destino.tipos = estiloPadrao().tipos)); continue; }
     const r = ESQUEMA_ESTILO[k];
     if (!r) continue;
     if (r.e) { if (r.e.includes(v)) destino[k] = v; }
@@ -118,10 +157,10 @@ function validarEstilo(entrada, destino) {
 /* ───────────────────────── sons ───────────────────────── */
 
 const SONS_IDS = ['sininho', 'sino-duplo', 'sino-triplo', 'plim', 'notificacao', 'moeda', 'caixa', 'bolha', 'pop', 'fanfarra', 'level-up', 'brilho', 'whoosh', 'alerta'];
-const EVENTOS_SOM = ['texto', 'superchat', 'membro', 'presente'];
+const EVENTOS_SOM = ['texto', 'superchat', 'membro', 'presente', 'membroCanal', 'moderador'];
 const DIR_SONS = path.join(DIR, 'bench-chat-sons');   // seus arquivos de som enviados pelo painel
 const EXT_SOM = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', webm: 'audio/webm' };
-const SONS_PADRAO = { ativo: true, volume: 70, feed: false, texto: 'plim', superchat: 'caixa', membro: 'sininho', presente: 'fanfarra' };
+const SONS_PADRAO = { ativo: true, volume: 70, feed: false, texto: 'plim', superchat: 'caixa', membro: 'sininho', presente: 'fanfarra', membroCanal: 'igual', moderador: 'igual' };
 
 function listarSons() {
   try { return fs.readdirSync(DIR_SONS).filter(f => /^[a-z0-9_-]+\.(mp3|wav|ogg|m4a|webm)$/.test(f)).sort(); } catch { return []; }
@@ -132,7 +171,7 @@ function validarSons(entrada, destino) {
     if (k === 'ativo' || k === 'feed') destino[k] = !!v;
     else if (k === 'volume') { const x = Number(v); if (Number.isFinite(x)) destino[k] = Math.round(Math.min(100, Math.max(0, x))); }
     else if (EVENTOS_SOM.includes(k)) {
-      if (v === 'nenhum' || SONS_IDS.includes(v) || (typeof v === 'string' && v.startsWith('arquivo:') && arquivos.includes(v.slice(8)))) destino[k] = v;
+      if (v === 'nenhum' || (v === 'igual' && (k === 'membroCanal' || k === 'moderador')) || SONS_IDS.includes(v) || (typeof v === 'string' && v.startsWith('arquivo:') && arquivos.includes(v.slice(8)))) destino[k] = v;
     }
   }
   return destino;
@@ -148,7 +187,7 @@ const PADRAO = {
   palavras: 'cupom, promo, bench',
   autoSuperChat: true,    // Super Chat / membro aparece sozinho
   sons: { ...SONS_PADRAO },
-  estilo: { ...ESTILO_PADRAO },
+  estilo: estiloPadrao(),
   predefinicoes: {},      // estilos salvos por você
 };
 const TIPOS_CONFIG = {
@@ -156,7 +195,7 @@ const TIPOS_CONFIG = {
   palavras: 'str', autoSuperChat: 'bool',
 };
 
-let config = { ...PADRAO, sons: { ...SONS_PADRAO }, estilo: { ...ESTILO_PADRAO }, predefinicoes: {} };
+let config = { ...PADRAO, sons: { ...SONS_PADRAO }, estilo: estiloPadrao(), predefinicoes: {} };
 try {
   const salvo = JSON.parse(fs.readFileSync(ARQ_CONFIG, 'utf8'));
   // migra a versão anterior (tamanho/posição/logo soltos)
@@ -166,9 +205,9 @@ try {
   if (salvo.logoUrl) antigo.logoUrl = salvo.logoUrl;
   if (salvo.feedMax) antigo.feedMax = salvo.feedMax;
   for (const k of ['fonte', ...Object.keys(TIPOS_CONFIG)]) if (k in salvo) config[k] = salvo[k];
-  config.estilo = validarEstilo({ ...antigo, ...(salvo.estilo || {}) }, { ...ESTILO_PADRAO });
+  config.estilo = validarEstilo({ ...antigo, ...(salvo.estilo || {}) }, estiloPadrao());
   config.sons = validarSons(salvo.sons || {}, { ...SONS_PADRAO });
-  for (const [nome, est] of Object.entries(salvo.predefinicoes || {})) config.predefinicoes[nome] = validarEstilo(est, { ...ESTILO_PADRAO });
+  for (const [nome, est] of Object.entries(salvo.predefinicoes || {})) config.predefinicoes[nome] = validarEstilo(est, estiloPadrao());
 } catch { /* primeira vez */ }
 
 function salvarConfig() {
@@ -201,8 +240,10 @@ function setStatus(estado, texto, extra = {}) {
 function mostrar(msg) {
   destaque = msg;
   clearTimeout(timerOcultar);
-  if (config.autoOcultar > 0) timerOcultar = setTimeout(ocultar, config.autoOcultar * 1000);
-  todos('mostrar', { msg, duracao: config.autoOcultar });
+  const t = (config.estilo.tipos || {})[categoria(msg)];
+  const dur = t && t.tempo >= 0 ? t.tempo : config.autoOcultar;   // tempo próprio do tipo ou o geral
+  if (dur > 0) timerOcultar = setTimeout(ocultar, dur * 1000);
+  todos('mostrar', { msg, duracao: dur });
 }
 function ocultar() {
   clearTimeout(timerOcultar);
@@ -545,6 +586,7 @@ const TESTES = {
   texto: { tipo: 'texto', autor: '@leitor_do_bench', selos: [], partes: [{ t: 'Esse notebook roda CS2 liso? Tô de olho no cupom que vocês passaram!' }] },
   superchat: { tipo: 'superchat', autor: 'Marina Costa', valor: 'R$ 50,00', selos: ['membro'], partes: [{ t: 'Valeu pelas promos, Jean! Peguei o notebook com o cupom da live 🔥' }] },
   membro: { tipo: 'membro', autor: '@gabriel.tech', titulo: 'Novo membro do canal', selos: ['membro'], partes: [{ t: 'Bem-vindo ao Bench Promos!' }] },
+  membrocanal: { tipo: 'texto', autor: 'Fernanda Lima', selos: ['membro'], partes: [{ t: 'Comprei o Vivobook na última live, chegou em 2 dias!' }] },
   presente: { tipo: 'presente', autor: '@Lucas_Lap', titulo: 'Enviou 10 assinaturas de presente do canal Bench Promos', selos: ['membro'], partes: [] },
   mod: { tipo: 'texto', autor: 'Equipe Bench', selos: ['mod'], partes: [{ t: 'Link da promo fixado no chat — corre que o estoque tá acabando' }] },
 };
@@ -632,7 +674,7 @@ const servidor = http.createServer(async (req, res) => {
             else if (t === 'bool') config[k] = !!v;
             else if (Array.isArray(t) && t.includes(v)) config[k] = v;
           }
-          if (b.estiloCompleto) config.estilo = validarEstilo(b.estiloCompleto, { ...ESTILO_PADRAO });
+          if (b.estiloCompleto) config.estilo = validarEstilo(b.estiloCompleto, estiloPadrao());
           if (b.estilo) validarEstilo(b.estilo, config.estilo);
           if (b.sons) validarSons(b.sons, config.sons);
           salvarConfig(); avisarConfig(b.origem);
@@ -1073,7 +1115,26 @@ function preencher(alvo,partes){
     });
   });
 }
+function categoria(m){
+  if(m.tipo==='superchat'||m.tipo==='sticker') return 'superchat';
+  if(m.tipo==='presente') return 'presente';
+  if(m.tipo==='membro') return 'novoMembro';
+  var s=m.selos||[];
+  if(s.indexOf('dono')>=0||s.indexOf('mod')>=0) return 'moderador';
+  if(s.indexOf('membro')>=0) return 'membroCanal';
+  return 'comum';
+}
+function tipoDe(m){ return ((est.tipos||{})[categoria(m)])||{}; }
+function varsTipo(t){
+  var op=(est.opacidade==null?97:est.opacidade)/100, d=t.destaque;
+  return {'--acento':d,'--acento-55':rgba(d,.55),'--especial':d,'--especial-claro':clarear(d,.35),'--especial-texto':contraste(d),'--especial-40':rgba(d,.4),'--especial-12':rgba(d,.12),
+    '--f1':rgba(t.fundo1,op),'--f2':rgba(t.fundo2,op),'--f2-solido':t.fundo2,
+    '--cor-texto':t.texto,'--cor-texto-suave':rgba(t.texto,.7),'--cor-texto-08':rgba(t.texto,.08),'--cor-texto-12':rgba(t.texto,.12),'--cor-texto-18':rgba(t.texto,.18),'--cor-texto-55':rgba(t.texto,.55),
+    '--cor-nome':t.nome,'--nome-10':rgba(t.nome,.1),'--nome-32':rgba(t.nome,.32),'--nome-contraste':contraste(t.nome),
+    '--etiqueta':t.etiqueta,'--etiqueta-texto':t.etiquetaTexto,'--aba-fundo':t.etiqueta,'--aba-texto':t.etiquetaTexto,'--anel':t.anel};
+}
 function textoAba(m){
+  var r=tipoDe(m).rotulo; if(r) return r;
   if(m.tipo==='superchat') return 'Super Chat';
   if(m.tipo==='sticker') return 'Super Sticker';
   if(m.tipo==='membro') return 'Membro';
@@ -1081,7 +1142,8 @@ function textoAba(m){
   return est.abaTexto||'Chat ao vivo';
 }
 function textoBadge(m){
-  if(m.tipo==='superchat'||m.tipo==='sticker') return m.valor||'Super Chat';
+  if(m.tipo==='superchat'||m.tipo==='sticker') return m.valor||tipoDe(m).rotulo||'Super Chat';
+  var r=tipoDe(m).rotulo; if(r) return r;
   if(m.tipo==='presente') return 'Presente';
   if(m.tipo==='membro') return 'Membro';
   return '';
@@ -1091,6 +1153,8 @@ function textoBadge(m){
 function criarCard(m,dur,mini){
   var c=el('div','card t-'+m.tipo+(mini?' mini':''));
   if(m.id) c.setAttribute('data-id',m.id);
+  var tp=tipoDe(m); c.setAttribute('data-cat',categoria(m));
+  if(tp.ativo){ var vs=varsTipo(tp); for(var nv in vs) c.style.setProperty(nv,vs[nv]); }
   var topo=el('div','topo');
   var aba=el('div','aba'); aba.appendChild(el('span','ponto')); aba.appendChild(el('span',null,textoAba(m)));
   if(m.valor){ aba.appendChild(el('span',null,'·')); aba.appendChild(el('span','valor',m.valor)); }
@@ -1156,7 +1220,9 @@ function addFeed(m){
 
 /* ── modo amostra (prévia da aba Aparência) ── */
 var AMOSTRAS={
-  texto:{id:'a1',tipo:'texto',autor:'@leitor_do_bench',selos:['mod'],partes:[{t:'Esse notebook roda CS2 liso? Tô de olho no cupom que vocês passaram!'}]},
+  membrocanal:{id:'a5',tipo:'texto',autor:'Fernanda Lima',selos:['membro'],partes:[{t:'Comprei o Vivobook na última live, chegou em 2 dias!'}]},
+  moderador:{id:'a6',tipo:'texto',autor:'@lucas_rtx',selos:['mod'],partes:[{t:'Link da promo fixado no chat, galera'}]},
+  texto:{id:'a1',tipo:'texto',autor:'@leitor_do_bench',selos:[],partes:[{t:'Esse notebook roda CS2 liso? Tô de olho no cupom que vocês passaram!'}]},
   superchat:{id:'a2',tipo:'superchat',autor:'Marina Costa',valor:'R$ 50,00',selos:['membro'],partes:[{t:'Valeu pelas promos, Jean! Peguei o notebook com o cupom da live 🔥'}]},
   membro:{id:'a3',tipo:'membro',autor:'@gabriel.tech',titulo:'Novo membro do canal',selos:['membro'],partes:[{t:'Bem-vindo ao Bench Promos!'}]},
   presente:{id:'a4',tipo:'presente',autor:'@Lucas_Lap',titulo:'Enviou 10 assinaturas de presente do canal Bench Promos',selos:['membro'],partes:[]}
@@ -1196,11 +1262,13 @@ window.addEventListener('message',function(e){
 
 /* ── sons ── */
 var ultimoSom=0, ultimoIdSom=null;
-function somDe(tipo){
-  var x=cfg.sons||{};
-  if(tipo==='superchat'||tipo==='sticker') return x.superchat;
-  if(tipo==='membro') return x.membro;
-  if(tipo==='presente') return x.presente;
+function somDe(m){
+  var x=cfg.sons||{}, c=categoria(m);
+  if(c==='superchat') return x.superchat;
+  if(c==='novoMembro') return x.membro;
+  if(c==='presente') return x.presente;
+  if(c==='membroCanal' && x.membroCanal && x.membroCanal!=='igual') return x.membroCanal;
+  if(c==='moderador' && x.moderador && x.moderador!=='igual') return x.moderador;
   return x.texto;
 }
 function tocarMsg(m,doFeed){
@@ -1210,7 +1278,7 @@ function tocarMsg(m,doFeed){
   var agora=Date.now();
   if(doFeed && agora-ultimoSom<1200) return;        // chat corrido: no máximo 1 som a cada 1,2 s
   ultimoIdSom=m.id; ultimoSom=agora;
-  BenchSons.tocar(somDe(m.tipo),x.volume);
+  BenchSons.tocar(somDe(m),x.volume);
 }
 
 var es=new EventSource('eventos?lado=overlay');
@@ -1395,6 +1463,14 @@ button.leve{background:transparent}
 .som-chip .x:hover{opacity:1;color:#ff8a8d}
 .upload{display:inline-flex;margin-top:14px;cursor:pointer}
 @media (max-width:700px){.linha-som{grid-template-columns:1fr auto auto}.linha-som .rot-som{grid-column:1/-1}}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.cat{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--roxo-2);background:var(--roxo-0);border-radius:99px;padding:6px 12px 6px 9px;font-size:13px;font-weight:600;cursor:pointer;color:rgba(245,242,249,.75)}
+.cat i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(245,242,249,.3)}
+.cat.ativo i{box-shadow:none}
+.cat.on{border-color:var(--amarelo);color:var(--amarelo)}
+#grupo-tipos .tog b{font-weight:600}
+.cores-tipo{margin-top:12px}
+.cores-tipo.desligado{opacity:.4}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--off);color:var(--roxo-0);font-weight:700;padding:10px 16px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:20}
 #modal{position:fixed;inset:0;background:rgba(10,6,16,.8);display:grid;place-items:center;z-index:9}
 #modal form{background:var(--roxo-1);border:1px solid var(--roxo-2);border-radius:14px;padding:24px;width:min(360px,90vw)}
@@ -1457,6 +1533,7 @@ button.leve{background:transparent}
           <option value="superchat">Super Chat</option>
           <option value="membro">Novo membro</option>
           <option value="presente">Presente</option>
+          <option value="membrocanal">Membro do canal</option>
           <option value="mod">Moderador</option>
         </select>
         <button class="b" id="btn-teste">Testar</button>
@@ -1480,7 +1557,7 @@ button.leve{background:transparent}
 <main class="tela" id="tela-aparencia" hidden>
   <section class="palco-prev">
     <div class="ferramentas">
-      <div class="seg" id="seg-amostra"><button data-v="texto">Mensagem</button><button data-v="superchat" class="on">Super Chat</button><button data-v="membro">Membro</button><button data-v="presente">Presente</button><button data-v="feed">Chat corrido</button></div>
+      <div class="seg" id="seg-amostra"><button data-v="texto" title="Mensagem comum">Comum</button><button data-v="membrocanal" title="Mensagem de membro do canal">Membro</button><button data-v="moderador">Mod</button><button data-v="superchat" class="on">Super Chat</button><button data-v="membro">Novo membro</button><button data-v="presente">Presente</button><button data-v="feed">Corrido</button></div>
       <div class="seg" id="seg-fundo"><button data-v="xadrez" class="on">Xadrez</button><button data-v="escuro">Escuro</button><button data-v="claro">Claro</button><button data-v="jogo">Cena</button></div>
       <span class="espaco"></span>
       <button class="b leve" id="btn-replay">▶ Ver animação</button>
@@ -1862,7 +1939,77 @@ GRUPOS.forEach(function(gr){
   gr.campos.forEach(function(c){ var x=criarCampo(c); controles[c.k]=x; b.appendChild(x.no); });
   $('#grupos').appendChild(b);
 });
-function preencherControles(){ Object.keys(controles).forEach(function(k){ controles[k].set(cfg.estilo[k]); }); visibilidade(); }
+/* ── por tipo de mensagem ── */
+var CATS=[['comum','Comum','texto','Mensagem de quem não é membro nem moderador'],['membroCanal','Membro do canal','membrocanal','Mensagem normal de quem é membro do canal'],
+  ['moderador','Moderador','moderador','Mensagens de moderadores e do dono do canal'],['superchat','Super Chat','superchat','Super Chat e Super Sticker'],
+  ['novoMembro','Novo membro','membro','Aviso de quem acabou de virar membro'],['presente','Presente','presente','Presente de assinaturas']];
+var ROT_PADRAO={comum:'Chat ao vivo',membroCanal:'',moderador:'',superchat:'Super Chat',novoMembro:'Membro',presente:'Presente'};
+var CAMPOS_COR=[['destaque','Destaque','Barra lateral, barra de tempo e brilho'],['fundo1','Fundo (início)',''],['fundo2','Fundo (fim)',''],['nome','Nome',''],['texto','Texto',''],
+  ['etiqueta','Etiqueta e aba','Fundo do nome no Clássico e na Faixa, e da aba no Cartão'],['etiquetaTexto','Texto da etiqueta',''],['anel','Anel da foto','']];
+var catAtual='membroCanal', ctlTipo={};
+function tiposCfg(){ if(!cfg.estilo.tipos) cfg.estilo.tipos=JSON.parse(JSON.stringify(padrao.tipos||{})); return cfg.estilo.tipos; }
+function mudarTipo(k,v){
+  var t=tiposCfg(); t[catAtual]=t[catAtual]||JSON.parse(JSON.stringify(padrao.tipos[catAtual]));
+  t[catAtual][k]=v; pendente.tipos=t; setTiposUI(); enviarPrevia();
+  clearTimeout(tSalvar); tSalvar=setTimeout(salvarEstilo,160);
+}
+(function montarTipos(){
+  var b=el('div','bloco grupo'); b.id='grupo-tipos';
+  var h=el('h2',null,'Por tipo de mensagem');
+  var rs=el('button',null,'Restaurar'); rs.type='button'; rs.title='Volta este tipo ao padrão';
+  rs.addEventListener('click',function(){ var t=tiposCfg(); t[catAtual]=JSON.parse(JSON.stringify(padrao.tipos[catAtual])); pendente.tipos=t; setTiposUI(); enviarPrevia(); clearTimeout(tSalvar); tSalvar=setTimeout(salvarEstilo,160); });
+  h.appendChild(rs); b.appendChild(h);
+  var chips=el('div','cats'); chips.id='cats';
+  CATS.forEach(function(c){
+    var x=el('button','cat'); x.type='button'; x.setAttribute('data-c',c[0]); x.appendChild(el('i')); x.appendChild(document.createTextNode(c[1]));
+    x.addEventListener('click',function(){ catAtual=c[0]; setTiposUI(); mostrarAmostra(c[2]); });
+    chips.appendChild(x);
+  });
+  b.appendChild(chips);
+  b.appendChild(el('p','nota','')); b.lastChild.id='cat-desc';
+  var tg=el('label','tog'); var cb=el('input'); cb.type='checkbox'; tg.appendChild(cb); tg.appendChild(el('span')); var tgt=el('b',null,''); tg.appendChild(tgt);
+  cb.addEventListener('change',function(){ mudarTipo('ativo',cb.checked); });
+  ctlTipo.ativo={set:function(v,nome){ cb.checked=!!v; tgt.textContent='Cores próprias para '+(nome==='Super Chat'?nome:nome==='Comum'?'mensagem comum':nome.toLowerCase()); }};
+  b.appendChild(tg);
+  var cores=el('div','cores-tipo'); cores.id='cores-tipo';
+  CAMPOS_COR.forEach(function(f){
+    var w=el('div','campo'), r=el('span',null,f[1]); if(f[2]) r.title=f[2]; w.appendChild(r);
+    var cx=el('div','cor'), pk=el('input'), tx=el('input'); pk.type='color'; tx.type='text'; tx.maxLength=7; tx.spellcheck=false;
+    pk.addEventListener('input',function(){ tx.value=pk.value.toUpperCase(); mudarTipo(f[0],pk.value.toUpperCase()); });
+    tx.addEventListener('input',function(){ var v=tx.value.trim(); if(v.charAt(0)!=='#') v='#'+v; if(/^#[0-9a-f]{6}$/i.test(v)){ pk.value=v; mudarTipo(f[0],v.toUpperCase()); } });
+    cx.appendChild(pk); cx.appendChild(tx); w.appendChild(cx); cores.appendChild(w);
+    ctlTipo[f[0]]={set:function(v){ pk.value=(v||'#000000').toLowerCase(); if(document.activeElement!==tx) tx.value=v||''; }};
+  });
+  b.appendChild(cores);
+  var wr=el('div','campo'); wr.appendChild(el('span',null,'Texto do selo')); var it=el('input'); it.type='text'; it.maxLength=30;
+  it.addEventListener('input',function(){ mudarTipo('rotulo',it.value); }); wr.appendChild(it); b.appendChild(wr);
+  ctlTipo.rotulo={set:function(v,nome,cat){ if(document.activeElement!==it) it.value=v||''; it.placeholder=ROT_PADRAO[cat]?'Padrão: '+ROT_PADRAO[cat]:'Vazio = sem selo'; }};
+  var wt=el('div','campo'); wt.appendChild(el('span',null,'Tempo na tela')); var st=el('select');
+  [[-1,'Igual ao geral'],[0,'Até eu tirar'],[8,'8 segundos'],[15,'15 segundos'],[30,'30 segundos'],[60,'1 minuto'],[120,'2 minutos']].forEach(function(o){ var op=el('option',null,o[1]); op.value=o[0]; st.appendChild(op); });
+  st.addEventListener('change',function(){ mudarTipo('tempo',Number(st.value)); }); wt.appendChild(st); b.appendChild(wt);
+  ctlTipo.tempo={set:function(v){ v=String(v==null?-1:v); if(![].some.call(st.options,function(o){ return o.value===v; })){ var o=el('option',null,v+' segundos'); o.value=v; st.appendChild(o); } st.value=v; }};
+  b.appendChild(el('p','nota','O selo aparece na aba do Cartão e embaixo da foto no Clássico e na Bolha. O som de cada tipo fica na aba Sons.'));
+  var grupos=$('#grupos'); grupos.insertBefore(b,grupos.children[4]||null);   // logo depois de Cores
+})();
+function setTiposUI(){
+  if(!padrao.tipos) return;
+  var t=tiposCfg(), atual=t[catAtual]||padrao.tipos[catAtual], info=CATS.filter(function(c){ return c[0]===catAtual; })[0];
+  $$('#cats .cat').forEach(function(x){
+    var c=x.getAttribute('data-c'), tc=t[c]||padrao.tipos[c];
+    x.classList.toggle('on',c===catAtual); x.querySelector('i').style.background=tc.ativo?tc.destaque:'transparent'; x.classList.toggle('ativo',!!tc.ativo);
+  });
+  $('#cat-desc').textContent=info[3];
+  ctlTipo.ativo.set(atual.ativo,info[1]);
+  CAMPOS_COR.forEach(function(f){ ctlTipo[f[0]].set(atual[f[0]]); });
+  $('#cores-tipo').classList.toggle('desligado',!atual.ativo);
+  ctlTipo.rotulo.set(atual.rotulo,info[1],catAtual); ctlTipo.tempo.set(atual.tempo);
+}
+function mostrarAmostra(v){
+  amostraAtual=v;
+  $$('#seg-amostra button').forEach(function(x){ x.classList.toggle('on',x.getAttribute('data-v')===v); });
+  postPrevia({tipo:'amostra',valor:v});
+}
+function preencherControles(){ Object.keys(controles).forEach(function(k){ controles[k].set(cfg.estilo[k]); }); visibilidade(); setTiposUI(); }
 function visibilidade(){
   var L=cfg.estilo.layout||'cartao';
   GRUPOS.forEach(function(gr){ gr.campos.forEach(function(c){ if(c.so && controles[c.k]) controles[c.k].no.style.display=c.so.indexOf(L)>=0?'':'none'; }); });
@@ -1880,7 +2027,7 @@ function chipsEstilos(){
     var est=Object.assign({},padrao,prontos[nome]);
     var c=el('button','chip'); c.type='button'; c.appendChild(bolinhas(est)); c.appendChild(document.createTextNode(nome));
     c.addEventListener('click',function(){
-      var manter={}; ['posicao','margemX','margemY','posFeed'].forEach(function(k){ manter[k]=cfg.estilo[k]; });
+      var manter={}; ['posicao','margemX','margemY','posFeed','tipos'].forEach(function(k){ manter[k]=cfg.estilo[k]; });
       aplicarEstiloCompleto(Object.assign({},padrao,manter,prontos[nome]),nome);
     });
     p.appendChild(c);
@@ -1919,24 +2066,26 @@ function segLocal(id,cb){
     $$('#'+id+' button').forEach(function(x){ x.classList.toggle('on',x===b); }); cb(b.getAttribute('data-v'));
   }); });
 }
-segLocal('seg-amostra',function(v){ amostraAtual=v; postPrevia({tipo:'amostra',valor:v}); });
+segLocal('seg-amostra',function(v){ amostraAtual=v; postPrevia({tipo:'amostra',valor:v}); var c={texto:'comum',membrocanal:'membroCanal',moderador:'moderador',superchat:'superchat',membro:'novoMembro',presente:'presente'}[v]; if(c){ catAtual=c; setTiposUI(); } });
 segLocal('seg-fundo',function(v){ fundoAtual=v; postPrevia({tipo:'fundo',valor:v}); });
 $('#btn-replay').addEventListener('click',function(){ postPrevia({tipo:'replay'}); });
 $('#btn-na-live').addEventListener('click',function(){
   salvarEstilo();
-  api('teste',{tipo:amostraAtual==='feed'?'texto':amostraAtual}).then(function(){ toast('Mostrando no OBS'); }).catch(function(){});
+  api('teste',{tipo:({feed:'texto',moderador:'mod'})[amostraAtual]||amostraAtual}).then(function(){ toast('Mostrando no OBS'); }).catch(function(){});
 });
 
 function escalar(){ ['#caixa-previa','#caixa-previa2'].forEach(function(s){ var c=$(s), f=c.querySelector('iframe'); if(c.clientWidth) f.style.transform='scale('+(c.clientWidth/1920)+')'; }); }
 var ro=new ResizeObserver(escalar); ro.observe($('#caixa-previa')); ro.observe($('#caixa-previa2')); escalar();
 
 /* ── sons ── */
-var EVENTOS_SOM=[['texto','Mensagem que você mostra','Quando você clica numa mensagem do chat'],['superchat','Super Chat e Super Sticker',''],['membro','Novo membro',''],['presente','Presente de assinaturas','']];
+var EVENTOS_SOM=[['texto','Mensagem comum que você mostra','Quando você clica numa mensagem do chat'],['membroCanal','Mensagem de membro do canal',''],['moderador','Mensagem de moderador ou do dono',''],['superchat','Super Chat e Super Sticker',''],['membro','Novo membro',''],['presente','Presente de assinaturas','']];
 var arquivosSom=[], tVolume=null;
 function volumeAtual(){ return (cfg.sons||{}).volume; }
 function mudarSom(k,v){ cfg.sons=cfg.sons||{}; cfg.sons[k]=v; var o={}; o[k]=v; api('config',{sons:o,origem:ORIGEM}).catch(function(){}); }
-function opcoesSom(sel,valor){
+function somEfetivo(k,v){ return v==='igual'?((cfg.sons||{}).texto):v; }
+function opcoesSom(sel,valor,comIgual){
   sel.innerHTML='';
+  if(comIgual){ var ig=el('option',null,'Igual à mensagem comum'); ig.value='igual'; sel.appendChild(ig); }
   var n=el('option',null,'Nenhum'); n.value='nenhum'; sel.appendChild(n);
   var g1=el('optgroup'); g1.label='Biblioteca';
   BenchSons.lista.forEach(function(x){ var o=el('option',null,x[1]); o.value=x[0]; g1.appendChild(o); }); sel.appendChild(g1);
@@ -1946,10 +2095,10 @@ function opcoesSom(sel,valor){
 EVENTOS_SOM.forEach(function(ev){
   var l=el('div','linha-som'); l.setAttribute('data-ev',ev[0]);
   var r=el('div','rot-som'); r.appendChild(el('b',null,ev[1])); if(ev[2]) r.appendChild(el('small',null,ev[2])); l.appendChild(r);
-  var sel=el('select'); sel.addEventListener('change',function(){ mudarSom(ev[0],sel.value); BenchSons.tocar(sel.value,volumeAtual()); }); l.appendChild(sel);
-  var pl=el('button','b','▶ Ouvir'); pl.type='button'; pl.addEventListener('click',function(){ BenchSons.tocar(sel.value,volumeAtual()); }); l.appendChild(pl);
+  var sel=el('select'); sel.addEventListener('change',function(){ mudarSom(ev[0],sel.value); BenchSons.tocar(somEfetivo(ev[0],sel.value),volumeAtual()); }); l.appendChild(sel);
+  var pl=el('button','b','▶ Ouvir'); pl.type='button'; pl.addEventListener('click',function(){ BenchSons.tocar(somEfetivo(ev[0],sel.value),volumeAtual()); }); l.appendChild(pl);
   var ob=el('button','b leve','No OBS'); ob.type='button'; ob.title='Toca agora no overlay do OBS';
-  ob.addEventListener('click',function(){ api('tocar',{som:sel.value}).then(function(){ toast('Tocando no OBS'); }).catch(function(){}); }); l.appendChild(ob);
+  ob.addEventListener('click',function(){ api('tocar',{som:somEfetivo(ev[0],sel.value)}).then(function(){ toast('Tocando no OBS'); }).catch(function(){}); }); l.appendChild(ob);
   $('#linhas-som').appendChild(l);
 });
 BenchSons.lista.forEach(function(x){
@@ -1960,7 +2109,7 @@ function setSons(){
   var x=cfg.sons||{};
   $('#som-ativo').checked=!!x.ativo; $('#som-feed').checked=!!x.feed;
   if(document.activeElement!==$('#som-volume')) $('#som-volume').value=x.volume; $('#som-volume-v').textContent=x.volume+' %';
-  $$('#linhas-som .linha-som').forEach(function(l){ opcoesSom(l.querySelector('select'),x[l.getAttribute('data-ev')]); });
+  $$('#linhas-som .linha-som').forEach(function(l){ var ev=l.getAttribute('data-ev'); opcoesSom(l.querySelector('select'),x[ev]||(ev==='membroCanal'||ev==='moderador'?'igual':'nenhum'),ev==='membroCanal'||ev==='moderador'); });
   var m=$('#meus-sons'); m.innerHTML='';
   if(!arquivosSom.length) m.appendChild(el('p','nota','Nenhum arquivo enviado ainda.'));
   arquivosSom.forEach(function(f){
