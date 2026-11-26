@@ -138,8 +138,8 @@ html[data-mode=overlay] .ovhost{position:fixed;inset:0}
 .alert svg{width:24px;height:24px;flex:none}
 .qr{display:none;background:#fff;border-radius:calc(var(--r)*.73);padding:16px 16px 12px;flex-direction:column;align-items:center;justify-content:center;gap:10px}
 .qr.on{display:flex}
-.qr canvas{width:178px;height:178px;image-rendering:pixelated;display:block}
-.qr span{font:800 13px/1.15 var(--fB);color:#1A1128;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.qr canvas{width:calc(230px*var(--kQ,1));height:calc(230px*var(--kQ,1));image-rendering:pixelated;display:block}
+.qr span{font:800 calc(14px*var(--kQ,1))/1.15 var(--fB);color:#1A1128;letter-spacing:.06em;text-transform:uppercase;text-align:center}
 .pricewrap.none{display:none}
 .info.noprice .title{-webkit-line-clamp:3}
 .info.noprice .specs{white-space:normal;font-size:calc(22px*var(--kS));margin-top:14px}
@@ -168,7 +168,7 @@ html[data-mode=overlay] .ovhost{position:fixed;inset:0}
 #card.compact .thint{display:none}
 #card.compact .foot{display:none}
 #card.compact .qr{padding:12px 12px 8px}
-#card.compact .qr canvas{width:132px;height:132px}
+#card.compact .qr canvas{width:calc(176px*var(--kQ,1));height:calc(176px*var(--kQ,1))}
 #card.compact .alert{height:calc(44px*var(--kL));font-size:calc(17px*var(--kL))}
 
 /* revelação dos elementos em sequência */
@@ -562,7 +562,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const APP = 'benchlive';
-const VERSION = '2.9';
+const VERSION = '3.0';
 
 /* ---------- SHA-256 (fallback caso crypto.subtle não exista) ---------- */
 function sha256js(bytes){
@@ -661,17 +661,22 @@ function ctaHtml(t){ return esc(t).replace(/\*([^*]+)\*/g,'<b>$1</b>'); }
 
 /* QR Code (byte mode, ECC M) — baseado no algoritmo de referência de Nayuki */
 const QR = (() => {
-  const ECC = [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28];
-  const BLK = [-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49];
+  const TAB = { // nível: [codewords de correção por bloco, nº de blocos, bits do formato]
+    M:[[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49],0],
+    L:[[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],1] };
+  let ECC=TAB.M[0], BLK=TAB.M[1], LVB=0;
   const raw = v => { let r=(16*v+128)*v+64; if(v>=2){ const n=Math.floor(v/7)+2; r-=(25*n-10)*n-55; if(v>=7) r-=36; } return r; };
   const dataCw = v => Math.floor(raw(v)/8) - ECC[v]*BLK[v];
   const mul = (x,y) => { let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z; };
   function rsDiv(d){ const r=[]; for(let i=0;i<d-1;i++) r.push(0); r.push(1); let root=1;
     for(let i=0;i<d;i++){ for(let j=0;j<r.length;j++){ r[j]=mul(r[j],root); if(j+1<r.length) r[j]^=r[j+1]; } root=mul(root,2); } return r; }
   function rsRem(data,div){ const r=div.map(()=>0); for(const b of data){ const f=b^r.shift(); r.push(0); div.forEach((c,i)=>r[i]^=mul(c,f)); } return r; }
+  const verFor=(n,lv)=>{ [ECC,BLK]=TAB[lv]; for(let v=1;v<=40;v++){ if(4+(v<10?8:16)+n*8<=dataCw(v)*8) return v; } return 99; };
   return function make(text){
     const bytes=[...new TextEncoder().encode(text)];
-    let v=1; for(;v<=40;v++){ const bits=4+(v<10?8:16)+bytes.length*8; if(bits<=dataCw(v)*8) break; } if(v>40) return null;
+    // usa o nível M (mais robusto); se o L couber numa versão menor (código menos denso), usa o L
+    const vM=verFor(bytes.length,'M'), vL=verFor(bytes.length,'L'), lv = vL<vM ? 'L' : 'M';
+    [ECC,BLK,LVB]=TAB[lv]; const v = lv==='L'?vL:vM; if(v>40) return null;
     const bb=[]; const put=(val,len)=>{ for(let i=len-1;i>=0;i--) bb.push((val>>>i)&1); };
     put(4,4); put(bytes.length, v<10?8:16); bytes.forEach(b=>put(b,8));
     const cap=dataCw(v)*8; put(0, Math.min(4, cap-bb.length)); put(0, (8-bb.length%8)%8);
@@ -690,7 +695,7 @@ const QR = (() => {
     if(v>1){ const n=Math.floor(v/7)+2, step=v===32?26:Math.ceil((v*4+4)/(n*2-2))*2, pos=[6]; for(let p=N-7;pos.length<n;p-=step) pos.splice(1,0,p);
       for(let i=0;i<n;i++) for(let j=0;j<n;j++){ if((i===0&&j===0)||(i===0&&j===n-1)||(i===n-1&&j===0)) continue;
         for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(pos[i]+dx,pos[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); } }
-    const fmt=mask=>{ const d=(0<<3)|mask; let r=d; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); const b=((d<<10)|r)^0x5412, g=i=>((b>>>i)&1)!==0;
+    const fmt=mask=>{ const d=(LVB<<3)|mask; let r=d; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); const b=((d<<10)|r)^0x5412, g=i=>((b>>>i)&1)!==0;
       for(let i=0;i<=5;i++) set(8,i,g(i)); set(8,7,g(6)); set(8,8,g(7)); set(7,8,g(8)); for(let i=9;i<15;i++) set(14-i,8,g(i));
       for(let i=0;i<8;i++) set(N-1-i,8,g(i)); for(let i=8;i<15;i++) set(8,N-15+i,g(i)); set(8,N-8,true); };
     fmt(0);
@@ -725,7 +730,7 @@ const THEME_DEF = {
   preset:'bench', bg1:'#251A35', bg2:'#140D1F', bga:135, bgo:100, tx:'#F5F2F9', mu:'#A99DBB', ac:'#FFE500', ac2:'#7B3FE4',
   pr:'#F5F2F9', cd:'#FFE500', bd:'#F5F2F9', bdo:10, bdw:1.5, r:30, img:'branco', imgc:'#FFFFFF',
   fT:'Montserrat', fP:'Montserrat', fB:'Montserrat', fL:'brand', fC:'JetBrains Mono',
-  kT:100, kP:100, kS:100, kC:100, kI:100, kL:100, tl:'2', upper:false,
+  kT:100, kP:100, kS:100, kC:100, kI:100, kL:100, kQ:100, tl:'2', upper:false,
   shadow:'suave', cs:'tracejado', ps:'normal',
   show:{tab:true, store:true, pills:true, specs:true, parc:true, foot:true, hint:true, dot:true, shine:true},
   tabText:'Oferta ao vivo', cpLabel:'Cupom', cpHint:'use no carrinho', qrText:'Aponte a câmera',
@@ -789,7 +794,7 @@ function applyTheme(wrap, card, fx, t, cfg){
   set('--bd',rgba(t.bd,(+t.bdo||0)/100)); set('--bdw',(+t.bdw||0)+'px'); set('--r',(+t.r||0)+'px');
   set('--imgbg', t.img==='escuro' ? 'radial-gradient(circle at 50% 40%,#3D2F4E 0%,#251A35 60%,#170F23 100%)' : t.img==='transparente' ? 'transparent' : t.img==='cor' ? t.imgc : 'radial-gradient(circle at 50% 38%,#FFFFFF 0%,#F1EDF7 55%,#DDD5EA 100%)');
   set('--fT',fontStack(t.fT)); set('--fP',fontStack(t.fP)); set('--fB',fontStack(t.fB)); set('--fL',fontStack(t.fL)); set('--fC',fontStack(t.fC));
-  ['kT','kP','kS','kC','kI','kL'].forEach(k=>set('--'+k,(+t[k]||100)/100));
+  ['kT','kP','kS','kC','kI','kL','kQ'].forEach(k=>set('--'+k,(+t[k]||100)/100));
   set('--tl',String(t.tl||2)); set('--ttx',t.upper?'uppercase':'none'); set('--spd',+t.spd||1);
   set('--acA',rgba(t.ac,.62)); set('--acD',rgba(t.ac,.28)); set('--acInk',ink(t.ac)); set('--ac2A',rgba(t.ac2,.30)); set('--ac2Ink',ink(t.ac2));
   set('--cdA',rgba(t.cd,.62)); set('--cdB',rgba(t.cd,.10)); set('--cdC',rgba(t.cd,.03)); set('--cdD',rgba(t.cd,.25)); set('--cdInk',ink(t.cd));
@@ -815,7 +820,7 @@ const OV = (() => {
   }
   function drawQR(text){
     const c=$('ovQrC'), q=QR(text); if(!q) return false;
-    const n=q.size+4, k=Math.max(4,Math.ceil(400/n)); c.width=c.height=n*k; const g=c.getContext('2d');
+    const n=q.size+4, k=Math.max(8,Math.ceil(640/n)); c.width=c.height=n*k; const g=c.getContext('2d');
     g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.fillStyle='#120B1C';
     for(let y=0;y<q.size;y++) for(let x=0;x<q.size;x++) if(q.get(x,y)) g.fillRect((x+2)*k,(y+2)*k,k,k);
     return true;
@@ -828,9 +833,9 @@ const OV = (() => {
   function render(p, cfg){
     const t=themeOf(cfg.theme); applyTheme(wrap, card, fx, t, cfg);
     const compact=cfg.layout==='compact'; card.classList.toggle('compact',compact);
-    const W0=compact?{img:190,info:500,tk:220,qr:160,gap:24,pad:44}:{img:286,info:560,tk:262,qr:210,gap:34,pad:60};
+    const W0=compact?{img:190,info:500,tk:220,qr:200,gap:24,pad:44}:{img:286,info:560,tk:262,qr:262,gap:34,pad:60};
     const k=x=>(+t[x]||100)/100;
-    const W={...W0, img:Math.round(W0.img*k('kI')), info:Math.round(W0.info*Math.max(1,k('kP')*.95,k('kT')*.9)), tk:Math.round(W0.tk*Math.max(1,k('kC')*.92))};
+    const W={...W0, img:Math.round(W0.img*k('kI')), info:Math.round(W0.info*Math.max(1,k('kP')*.95,k('kT')*.9)), tk:Math.round(W0.tk*Math.max(1,k('kC')*.92)), qr:Math.round(W0.qr*k('kQ'))};
     const qrUrl=cfg.qr?(p.qr||p.url||''):''; const hasImg=!!p.img, hasCp=!!p.cupom, hasQr=!!qrUrl && drawQR(qrUrl);
     const cols=[]; if(hasImg) cols.push(W.img+'px'); cols.push('minmax(0,1fr)'); if(hasCp) cols.push(W.tk+'px'); if(hasQr) cols.push(W.qr+'px');
     $('ovBody').style.gridTemplateColumns=cols.join(' ');
@@ -1476,7 +1481,7 @@ if(MODE==='panel'){
       ['select','tl','Linhas do título',[['1','1 linha'],['2','2 linhas'],['3','3 linhas']]],['check','upper','Título em MAIÚSCULAS']]],
     ['Tamanhos',[['range','@scale','Tamanho geral do card',40,160,5,'%'],['select','@layout','Layout',[['full','Completo'],['compact','Compacto']]],
       ['range','kT','Título',60,170,5,'%'],['range','kP','Preço',50,170,5,'%'],['range','kS','Specs, parcelado e rodapé',60,160,5,'%'],['range','kC','Cupom',60,160,5,'%'],
-      ['range','kI','Foto do produto',60,150,5,'%'],['range','kL','Barra, etiquetas e logo',60,160,5,'%']]],
+      ['range','kI','Foto do produto',60,150,5,'%'],['range','kL','Barra, etiquetas e logo',60,160,5,'%'],['range','kQ','QR Code',70,200,5,'%']]],
     ['Formato',[['range','r','Cantos arredondados',0,60,2,'px'],['range','bdw','Espessura da borda',0,8,.5,'px'],
       ['select','shadow','Sombra',[['nenhuma','Sem sombra'],['suave','Suave'],['forte','Forte'],['brilho','Brilho neon']]],
       ['select','cs','Estilo do cupom',[['tracejado','Ticket tracejado'],['solido','Borda sólida'],['cheio','Preenchido'],['minimal','Minimalista']]],
@@ -1509,7 +1514,7 @@ if(MODE==='panel'){
   $('rLook').innerHTML = `<h3>Temas prontos</h3><div class="tgrid" id="lkPresets"></div>
     <h3>Meus temas</h3><div class="tgrid" id="lkMine"></div>`
     + LOOK.map(([t,items])=> items.every(i=>i[0]==='check') ? `<h3>${t}</h3><div class="checks">${items.map(i=>ctl(i,false)).join('')}</div>` : `<h3>${t}</h3><div class="form">${items.map(i=>ctl(i,true)).join('')}</div>`).join('')
-    + `<div class="lkbar"><button class="btn pr" id="lkSave">💾 Salvar como meu tema</button><button class="btn" id="lkTest">▶ Ver animação</button><button class="btn ghost" id="lkReset">↺ Voltar ao padrão Bench</button></div>
+    + `<div class="lkbar"><button class="btn pr" id="lkSave">💾 Salvar como meu tema</button><button class="btn" id="lkQr">📱 Testar QR com o celular</button><button class="btn" id="lkTest">▶ Ver animação</button><button class="btn ghost" id="lkReset">↺ Voltar ao padrão Bench</button></div>
        <div class="hint" style="margin-top:10px">As mudanças aparecem na prévia na hora e, se tiver promo no ar, também no OBS. Fontes do Google carregam sozinhas; “Lemon Milk” só funciona se estiver instalada no PC do OBS.</div>`;
   $('rAnim').innerHTML = `<h3>Entrada</h3><div class="chips" id="anIn"></div>
     <h3>Saída</h3><div class="chips" id="anOut"></div>
@@ -1567,6 +1572,15 @@ if(MODE==='panel'){
   $('lkSave').onclick=()=>{ const name=(prompt('Nome do tema:', 'Meu tema '+(S.cfg.myThemes.length+1))||'').trim(); if(!name) return; const id=uid(); S.cfg.myThemes.push({id, name, theme:JSON.parse(JSON.stringify(T()))}); T().preset='my:'+id; save(); renderPresets(); toast('Tema salvo ✓'); };
   $('lkReset').onclick=()=>{ if(!confirm('Voltar todo o visual e as animações para o padrão Bench?')) return; S.cfg.theme=themeOf({}); save(); lookRefresh(); testShow(); if(airId) send({action:'style', cfg:cfgNow({sound:null})}); };
   $('lkTest').onclick=testShow;
+  $('lkQr').onclick=()=>{
+    const src = airId ? S.promos.find(x=>x.id===airId) : null, p = src || readForm(); const u = p.qr || p.url || '';
+    if(!/^https?:\/\//.test(u)){ toast('Essa promo não tem link — puxe do site ou preencha o link'); return; }
+    const q=QR(u); if(!q) return; const n=q.size+8, k=Math.floor(560/n), c=document.createElement('canvas'); c.width=c.height=n*k; const g=c.getContext('2d');
+    g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.fillStyle='#000'; for(let y=0;y<q.size;y++) for(let x=0;x<q.size;x++) if(q.get(x,y)) g.fillRect((x+4)*k,(y+4)*k,k,k);
+    const d=document.createElement('dialog'); d.style.cssText='width:auto;text-align:center'; d.innerHTML=`<h3>Aponte a câmera do celular</h3><div class="hint" style="margin-bottom:12px">${esc(u)}</div>`; d.appendChild(c);
+    const b=document.createElement('div'); b.innerHTML='<div class="hint" style="margin:12px 0">Se lê aqui e não lê na live, aumente o “QR Code” em Tamanhos (ou o tamanho geral do card).</div><button class="btn pr">Fechar</button>'; d.appendChild(b);
+    b.querySelector('button').onclick=()=>{ d.close(); d.remove(); }; document.body.appendChild(d); d.showModal();
+  };
   $('rAnim').addEventListener('click', e=>{
     const b=e.target.closest('.chip'); if(!b) return; const t=T();
     if(b.dataset.ai){ t.anIn=b.dataset.ai; t.preset='custom'; testShow(); }
