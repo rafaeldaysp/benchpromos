@@ -562,7 +562,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const APP = 'benchlive';
-const VERSION = '3.0';
+const VERSION = '3.2';
 
 /* ---------- SHA-256 (fallback caso crypto.subtle não exista) ---------- */
 function sha256js(bytes){
@@ -1165,30 +1165,42 @@ if(MODE==='panel'){
 
   /* ===== API do site (GraphQL do Bench) ===== */
   const API='https://api.benchpromos.com.br/api', SITE='https://benchpromos.com.br';
-  const SF=`id title imageUrl price installments totalInstallmentPrice coupon caption expired label tag highlight createdAt retailer{ name } couponSchema{ code discount availability } cashback{ value provider } discounts{ label discount }`;
+  const SF=`id title imageUrl price installments totalInstallmentPrice coupon caption expired label tag highlight createdAt retailer{ name } couponSchema{ code discount availability maximumDiscount } cashback{ value provider } discounts{ label discount }`;
   async function gql(query, variables){
     const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query,variables})});
     const j=await r.json(); if(j.errors && !j.data) throw new Error(j.errors[0].message); return j.data;
   }
+  // A API não manda o preço final: o site calcula no navegador (src/utils/price-calculator.ts) e o painel faz a mesma conta.
+  // Pedir só campos que existem também mantém a lista "Do site" no cache público da API.
+  const gqlS=(build, variables)=>gql(build(SF), variables);
   const reais = c => fmtBRL(Math.round(c)/100);
-  // mesma conta que o site faz (cupom → descontos → cashback)
-  function siteCalc(price, coupon, cashback, discounts){
-    if(!price) return 0; let a=price, o=0;
-    if(coupon) o = String(coupon).includes('%') ? parseFloat(coupon)/100*price : 100*parseFloat(coupon);
-    a = price - (isFinite(o)?o:0);
-    (discounts||[]).forEach(d=>{ d=String(d); a -= d.includes('%') ? parseFloat(d)/100*a : 100*parseFloat(d); });
+  // cópia de priceCalculator/couponDiscountCents do site (src/utils/price-calculator.ts), em centavos:
+  // cupom ("10%" ou "50" = R$ 50, com teto maximumDiscount em centavos) → descontos em sequência → cashback
+  function couponCents(full, cp){
+    if(!cp || !cp.discount) return 0; const d=String(cp.discount);
+    const v = d.includes('%') ? parseFloat(d.split('%',1)[0])/100*full : parseFloat(d)*100;
+    return cp.maximumDiscount && cp.maximumDiscount>0 ? Math.min(v, cp.maximumDiscount) : v;
+  }
+  function siteCalc(full, cp, cashback, discounts){
+    if(!full) return 0; let a = full - couponCents(full, cp);
+    (discounts||[]).forEach(d=>{ d=String(d); a -= d.includes('%') ? parseFloat(d.split('%',1)[0])/100*a : parseFloat(d)*100; });
     if(cashback) a -= a*cashback/100;
     return Math.round(a);
   }
   const ageH = s => s.createdAt ? (Date.now()-Date.parse(s.createdAt))/36e5 : 1e9;
   function saleToPromo(s){
-    const cp = s.couponSchema && s.couponSchema.availability!==false && s.couponSchema.code ? s.couponSchema : null;
-    const code = cp ? cp.code : (s.coupon||'');
+    // como no card do site: o cupom da promo entra na conta mesmo marcado como indisponível
+    const cp = s.couponSchema || null;
+    const code = cp?.code || s.coupon || '';
     const dsc=(s.discounts||[]).map(d=>d.discount), cb=s.cashback?.value||0;
-    const vista=siteCalc(s.price, cp?.discount, cb, dsc), total=siteCalc(s.totalInstallmentPrice, cp?.discount, cb, dsc), n=+s.installments||0;
+    const mx=cp?.maximumDiscount, n=+s.installments||0;
+    const vista = siteCalc(s.price, cp, cb, dsc);
+    const total = siteCalc(s.totalInstallmentPrice, cp, cb, dsc);
+    // selo "R$ X EM MOEDAS" do site: soma dos descontos com "moedas" no rótulo (valor em reais)
+    const moedas=(s.discounts||[]).filter(x=>String(x.label||'').toLowerCase().includes('moedas')).reduce((t,x)=>t+(Number(x.discount)||0),0);
     const lbl=s.label?String(s.label).toUpperCase():'', hist=/HIST[ÓO]RICO/.test(lbl);
     const d=cp?.discount?String(cp.discount):'';
-    const tag=[s.tag, cb?`${cb}% cashback`:''].filter(Boolean).join(' • ');
+    const tag=[s.tag, cb?`${cb}% cashback`:'', moedas>0?`R$ ${fmtBRL(moedas)} em moedas`:''].filter(Boolean).join(' • ');
     return { saleId:s.id, createdAt:s.createdAt||'', expired:!!s.expired, destaque:!!s.highlight,
       url:`${SITE}/promocao/${s.id}`, qr:`${SITE}/promocao/${s.id}`,
       titulo:s.title||'', specs:String(s.caption||'').replace(/\s*\|\s*(Windows\s*\d+|Linux)\s*$/i,''),
@@ -1196,7 +1208,7 @@ if(MODE==='panel'){
       nova: ageH(s) <= (+S.cfg.newHours||24),
       preco: s.price>0 ? reais(vista) : '', sfx: s.price>0 ? 'à vista' : '',
       parcelado: total && n>1 ? `ou R$ ${reais(total)} em ${n}x de R$ ${reais(total/n)}` : '',
-      cupom:String(code).toUpperCase(), cupomDesc: d ? (d.includes('%')?d:'R$ '+d)+' OFF' : '',
+      cupom:String(code).toUpperCase(), cupomDesc: d ? (d.includes('%')?d:'R$ '+d)+' OFF'+(+mx>0 && d.includes('%') ? ' · até R$ '+(mx%100?fmtBRL(mx/100):String(mx/100)) : '') : '',
       img:s.imageUrl||'', imgDark:false };
   }
   async function fetchSale(){
@@ -1205,7 +1217,7 @@ if(MODE==='panel'){
     if(!m){ toast(/\/produto\//.test(raw)?'Esse é link de produto — use o link da promoção (/promocao/...)':'Não achei o código da promo nesse link'); return; }
     const b=$('bFetch'); b.disabled=true; b.textContent='Puxando…';
     try{
-      const s=(await gql(`query($id:ID!){ sale(id:$id){ ${SF} } }`,{id:m[1]})).sale;
+      const s=(await gqlS(f=>`query($id:ID!){ sale(id:$id){ ${f} } }`,{id:m[1]})).sale;
       if(!s){ toast('Promo não encontrada'); return; }
       const keep = editId ? S.promos.find(x=>x.id===editId) : null;
       const np=saleToPromo(s); if(keep && keep.alerta && !np.alerta){ np.alerta=keep.alerta; np.alertaCor=keep.alertaCor; }
@@ -1251,13 +1263,13 @@ if(MODE==='panel'){
     const it=e.target.closest('.it'); if(!it) return; const p=site.find(x=>x.saleId===it.dataset.sid); if(!p) return;
     const a=e.target.closest('[data-a]')?.dataset.a;
     if(a==='add'){ if(addToFila(p)){ save(); renderList(); renderSite(); toast('Adicionada à fila ✓'); } return; }
-    if(a==='go'){ stopRot(); show({...p,id:'site-'+p.saleId}); renderSite(); return; }
+    if(a==='go'){ stopRot(); showFresh({...p,id:'site-'+p.saleId}); return; }
     OV.show(p, cfgNow({dur:0, sound:null}));
   });
   async function loadSite(quiet){
     const cat=$('sCat').value, lim=+$('sLim').value||40;
     try{
-      const d=await gql(`query($p:PaginationInput,$c:[String]){ sales(paginationInput:$p, showExpired:false, categories:$c){ list{ ${SF} } } salesCategoryRank(recentDays:30){ name slug } }`,{p:{page:1,limit:lim},c:cat?[cat]:null});
+      const d=await gqlS(f=>`query($p:PaginationInput,$c:[String]){ sales(paginationInput:$p, showExpired:false, categories:$c){ list{ ${f} } } salesCategoryRank(recentDays:30){ name slug } }`,{p:{page:1,limit:lim},c:cat?[cat]:null});
       const list=(d.sales?.list||[]).map(saleToPromo);
       let fresh=0;
       if(seenIds){ list.forEach(p=>{ if(!seenIds.has(p.saleId)){ p._fresh=true; fresh++; } }); }
@@ -1282,7 +1294,7 @@ if(MODE==='panel'){
   $('bUpd').onclick=async()=>{
     const ids=S.promos.filter(p=>p.saleId).map(p=>p.saleId); if(!ids.length){ toast('Nenhuma promo da fila veio do site'); return; }
     const b=$('bUpd'); b.disabled=true; b.textContent='↻ …'; let ch=0, ex=0;
-    for(const sid of ids){ try{ const s=(await gql(`query($id:ID!){ sale(id:$id){ ${SF} } }`,{id:sid})).sale; if(!s) continue;
+    for(const sid of ids){ try{ const s=(await gqlS(f=>`query($id:ID!){ sale(id:$id){ ${f} } }`,{id:sid})).sale; if(!s) continue;
       const n=saleToPromo(s); S.promos.filter(p=>p.saleId===sid).forEach(p=>{ for(const k of ['preco','parcelado','cupom','cupomDesc','expired','img','selo','tag']){ if(p[k]!==n[k]){ p[k]=n[k]; ch++; } } if(n.alerta) p.alerta=n.alerta; if(n.expired) ex++; }); }catch(e){} }
     save(); renderList(); if(editId) edit(editId); b.disabled=false; b.textContent='↻ Preços';
     toast(ex?`Atualizado — ⚠ ${ex} expirada${ex>1?'s':''} no site`: ch?'Preços e cupons atualizados ✓':'Tudo igual ao site ✓');
@@ -1312,7 +1324,7 @@ if(MODE==='panel'){
     const it=e.target.closest('.it'); if(!it) return; const id=it.dataset.id; const i=S.promos.findIndex(p=>p.id===id); const p=S.promos[i];
     const a=e.target.closest('[data-a]')?.dataset.a;
     if(a==='rot'){ p.rot=e.target.checked; save(); return; }
-    if(a==='go'){ stopRot(); show(p); return; }
+    if(a==='go'){ stopRot(); showFresh(p); return; }
     if(a==='up'){ if(i>0){ [S.promos[i-1],S.promos[i]]=[S.promos[i],S.promos[i-1]]; save(); renderList(); } return; }
     if(a==='dup'){ const c={...p,id:uid()}; S.promos.splice(i+1,0,c); save(); edit(c.id); return; }
     if(a==='del'){ if(confirm('Apagar esta promo?')){ S.promos.splice(i,1); if(editId===id) edit(null); save(); renderList(); if(tab==='site') renderSite(); } return; }
@@ -1403,6 +1415,27 @@ if(MODE==='panel'){
     if(p.nova && S.cfg.sndNova && S.cfg.sndNova!=='same') return S.cfg.sndNova;
     return S.cfg.snd||'off';
   }
+  const FRESH_KEYS=['preco','sfx','parcelado','cupom','cupomDesc','tag','expired','titulo','img'];
+  async function freshen(p){
+    if(!p || !p.saleId) return p;
+    try{
+      const d=await Promise.race([gqlS(f=>`query($id:ID!){ sale(id:$id){ ${f} } }`,{id:p.saleId}), sleep(1800).then(()=>null)]);
+      const sale=d && d.sale; if(!sale) return p;
+      const n=saleToPromo(sale), stored=S.promos.find(x=>x.saleId===p.saleId && x.id===p.id);
+      for(const k of FRESH_KEYS){ if(n[k]!==undefined && !(k==='img' && !n[k])){ p[k]=n[k]; if(stored) stored[k]=n[k]; } }
+      if(n.alerta){ p.alerta=n.alerta; if(stored) stored.alerta=n.alerta; }
+      if(stored) save();
+      if(n.expired) toast('⚠ Essa promo está marcada como EXPIRADA no site');
+    }catch(e){}
+    return p;
+  }
+  let showSeq=0;
+  async function showFresh(p, extra){
+    const my=++showSeq, t=setTimeout(()=>toast('Buscando o preço atual no site…'),450);
+    await freshen(p); clearTimeout(t);
+    if(my!==showSeq) return; // clicou em outra promo enquanto buscava
+    show(p, extra); renderList(); if(typeof renderSite==='function' && tab==='site') renderSite();
+  }
   function show(p, extra){
     const cfg=cfgNow(extra); if(!extra || !('sound' in extra)) cfg.sound=pickSound(p, extra?.rotStep); airId=p.id; renderList();
     $('airT').textContent=p.titulo||'—'; $('airT').classList.add('on');
@@ -1413,8 +1446,9 @@ if(MODE==='panel'){
   }
   function airOff(){ airId=null; $('airT').textContent='—'; $('airT').classList.remove('on'); renderList(); }
   function hide(){ stopRot(); clearTimeout(autoT); OV.hide(); send({action:'hide'}); botSend({action:'hide'}); if(airId && S.cfg.sndHide && S.cfg.sndHide!=='off') send({action:'sound', kind:S.cfg.sndHide, vol:+S.cfg.vol, max:+S.cfg.sndMax||0}); airOff(); }
-  function startRot(){
+  async function startRot(){
     const L=S.promos.filter(p=>p.rot!==false); if(!L.length){ toast('Marque “rodízio” em pelo menos uma promo'); return; }
+    if(L.some(p=>p.saleId)){ toast('Atualizando os preços do site…'); await Promise.race([Promise.all(L.map(freshen)), sleep(3000)]); renderList(); }
     rotOn=true; $('bRot').innerHTML='■ Parar rodízio <span class="kbd">R</span>';
     let i=Math.max(0,L.findIndex(p=>p.id===airId)); const sec=Math.max(5,+S.cfg.rot||20); let first=true;
     if(S.cfg.mode!=='local'){ const ord=[...L.slice(i),...L.slice(0,i)].map(p=>({...p,_snd:pickSound(p,false)})); sendRotRemote(ord, sec, cfgNow({dur:sec,keep:true})); }
@@ -1429,7 +1463,7 @@ if(MODE==='panel'){
     if(e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey || $('dCfg').open || $('dSnd').open) return;
     if(e.shiftKey && /^Digit[1-8]$/.test(e.code)){ const id=S.cfg.board[+e.code.slice(5)-1]; if(id) boardPlay(id); e.preventDefault(); return; }
     if(e.key==='Escape'){ hide(); e.preventDefault(); }
-    else if(/^[1-9]$/.test(e.key)){ const p=S.promos[+e.key-1]; if(p){ stopRot(); show(p); } }
+    else if(/^[1-9]$/.test(e.key)){ const p=S.promos[+e.key-1]; if(p){ stopRot(); showFresh(p); } }
     else if(e.key.toLowerCase()==='r'){ rotOn?stopRot(true):startRot(); }
   });
 
