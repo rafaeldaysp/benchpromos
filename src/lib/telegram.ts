@@ -275,35 +275,44 @@ export function buildTelegramPostText(
   return lines.join('\n')
 }
 
-/**
- * HTML caption for Telegram's sendPhoto, capped at the 1024-char limit. The
- * post text has no HTML tags, so we truncate the plain text and escape it —
- * equivalent to the per-field HTML escaping, but length-safe.
- */
 interface TelegramPostTextOptions {
   html?: boolean
   monospaceCoupon?: boolean
 }
 
+/**
+ * HTML caption for Telegram's sendPhoto (parse_mode HTML), capped at the
+ * 1024-char limit. We truncate the plain text and escape it afterwards, so a
+ * cut never splits an entity, then wrap the coupon in <code> so it is
+ * tap-to-copy. HTML is used instead of legacy Markdown because any stray `_`
+ * or `*` (common in affiliate URLs and titles) makes Markdown reject the
+ * whole caption.
+ */
 export function buildTelegramCaption(
   message: TelegramMessageInput,
-  options: TelegramPostTextOptions = {},
+  options: Pick<TelegramPostTextOptions, 'monospaceCoupon'> = {},
 ) {
-  return escapeHtml(
-    truncateForChannel(
-      buildTelegramPostText(message, options),
-      TELEGRAM_CAPTION_LIMIT,
-    ),
+  const caption = escapeHtml(
+    truncateForChannel(buildTelegramPostText(message), TELEGRAM_CAPTION_LIMIT),
+  )
+
+  if (!options.monospaceCoupon || !message.coupon) return caption
+
+  const couponLine = `🎟 Cupom: ${escapeHtml(message.coupon)}`
+
+  return caption.replace(
+    couponLine,
+    () => `🎟 Cupom: <code>${escapeHtml(message.coupon!)}</code>`,
   )
 }
 
-/** Plain-text, length-capped caption used as a fallback when HTML is rejected. */
-export function buildTelegramPlainCaption(
-  message: TelegramMessageInput,
-  options: TelegramPostTextOptions = {},
-) {
+/**
+ * Plain-text, length-capped caption used as a fallback when HTML is rejected.
+ * Sent without parse_mode, so the coupon is never wrapped in backticks.
+ */
+export function buildTelegramPlainCaption(message: TelegramMessageInput) {
   return truncateForChannel(
-    buildTelegramPostText(message, options),
+    buildTelegramPostText(message),
     TELEGRAM_CAPTION_LIMIT,
   )
 }

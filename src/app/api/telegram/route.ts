@@ -3,7 +3,10 @@ import { NextResponse } from 'next/server'
 
 import { env } from '@/env.mjs'
 import { authOptions } from '@/lib/auth'
-import { buildTelegramPlainCaption } from '@/lib/telegram'
+import {
+  buildTelegramCaption,
+  buildTelegramPlainCaption,
+} from '@/lib/telegram'
 import { telegramMessageSchema } from '@/lib/validations/telegram'
 
 export const dynamic = 'force-dynamic'
@@ -59,17 +62,19 @@ export async function POST(request: Request) {
   }
 
   const message = parsedMessage.data
-  const caption = buildTelegramPlainCaption(message, {
+  const htmlCaption = buildTelegramCaption(message, {
     monospaceCoupon: message.monospaceCoupon,
   })
+  const plainCaption = buildTelegramPlainCaption(message)
   const sendPhotoUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendPhoto`
 
-  // Mirrors the backend sendTelegramPhoto: same body shape, Markdown parse
-  // mode, and full response logged. `parseMode` is dropped on the retry.
-  async function sendPhoto(parseMode?: 'Markdown') {
+  // HTML parse mode (not legacy Markdown): every field is escaped, so stray
+  // `_`/`*` in URLs or titles can't break the post, and the coupon goes in
+  // <code> so it's tap-to-copy. The plain-text retry drops parse_mode.
+  async function sendPhoto(parseMode?: 'HTML') {
     const payload = {
       photo: message.imageUrl,
-      caption,
+      caption: parseMode ? htmlCaption : plainCaption,
       chat_id: chatId,
       ...(parseMode ? { parse_mode: parseMode } : {}),
     }
@@ -100,7 +105,7 @@ export async function POST(request: Request) {
   let result
 
   try {
-    result = await sendPhoto('Markdown')
+    result = await sendPhoto('HTML')
   } catch (error) {
     console.error('[api/telegram] fetch failed', error)
 
@@ -110,11 +115,11 @@ export async function POST(request: Request) {
     )
   }
 
-  // If Telegram rejects the Markdown (e.g. an unbalanced entity), retry once
+  // If Telegram rejects the HTML caption, retry once
   // as plain text with no parse_mode so the post still goes out.
   if (!result.response.ok || result.body?.ok === false) {
     console.warn(
-      '[api/telegram] Markdown send rejected, retrying as plain text:',
+      '[api/telegram] HTML send rejected, retrying as plain text:',
       result.body?.description,
     )
 
