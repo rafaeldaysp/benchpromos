@@ -3,10 +3,7 @@ import { NextResponse } from 'next/server'
 
 import { env } from '@/env.mjs'
 import { authOptions } from '@/lib/auth'
-import {
-  buildTelegramCaption,
-  buildTelegramPlainCaption,
-} from '@/lib/telegram'
+import { buildTelegramCaption, buildTelegramPlainCaption } from '@/lib/telegram'
 import { telegramMessageSchema } from '@/lib/validations/telegram'
 
 export const dynamic = 'force-dynamic'
