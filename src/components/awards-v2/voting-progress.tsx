@@ -1,216 +1,116 @@
+'use client'
+
+import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Check, Trophy, MoreHorizontal } from 'lucide-react'
-import type { AwardsCategory } from '@/types'
-import type { Vote } from '@/app/(site)/awards/main'
+import { categoryHue } from './hues'
+import { categoryNumber, type EnhancedCategory, type Vote } from './types'
 
 interface VotingProgressProps {
   currentStep: number
-  totalSteps: number
-  categories: AwardsCategory[]
+  categories: EnhancedCategory[]
   votes: Vote[]
+  onJump: (step: number) => void
 }
 
-function getVisibleSteps(
-  currentStep: number,
-  totalSteps: number,
-): (number | 'ellipsis-start' | 'ellipsis-end')[] {
-  const total = totalSteps + 1 // Include summary step
-  const maxVisible = 5 // Max number of step pills to show (excluding ellipsis)
-
-  if (total <= maxVisible + 2) {
-    // Show all if small enough
-    return Array.from({ length: total }, (_, i) => i)
-  }
-
-  const steps: (number | 'ellipsis-start' | 'ellipsis-end')[] = []
-
-  // Always show first
-  steps.push(0)
-
-  // Calculate range around current step
-  const rangeStart = Math.max(1, currentStep - 1)
-  const rangeEnd = Math.min(total - 2, currentStep + 1)
-
-  // Add ellipsis if gap between first and range start
-  if (rangeStart > 1) {
-    steps.push('ellipsis-start')
-  }
-
-  // Add range around current
-  for (let i = rangeStart; i <= rangeEnd; i++) {
-    steps.push(i)
-  }
-
-  // Add ellipsis if gap between range end and last
-  if (rangeEnd < total - 2) {
-    steps.push('ellipsis-end')
-  }
-
-  // Always show last (summary)
-  steps.push(total - 1)
-
-  return steps
-}
-
+/**
+ * The ballot's running order. On desktop it's a sticky rail you can jump around
+ * in; on mobile it collapses to a progress strip under the site header.
+ */
 export function VotingProgress({
   currentStep,
-  totalSteps,
   categories,
   votes,
+  onJump,
 }: VotingProgressProps) {
-  const isSummaryStep = currentStep === totalSteps
-  const visibleSteps = getVisibleSteps(currentStep, totalSteps)
-
-  const renderStep = (index: number, isFirst: boolean) => {
-    const isCategory = index < totalSteps
-    const isCurrent = index === currentStep
-    const hasVoted = isCategory
-      ? votes.some((v) => v.categoryId === categories[index]?.id)
-      : votes.length === totalSteps
-
-    return (
-      <div
-        key={index}
-        className={cn(
-          'flex items-center gap-2 transition-all duration-300',
-          !isFirst &&
-            "before:h-0.5 before:w-6 before:rounded-full before:bg-muted before:content-[''] before:lg:w-8",
-          !isFirst &&
-            (index <= currentStep || hasVoted) &&
-            'before:bg-primary/50',
-        )}
-      >
-        <div
-          className={cn(
-            'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1.5 transition-all duration-300 lg:px-3',
-            hasVoted && !isCurrent
-              ? 'border-primary bg-primary/20 text-primary'
-              : isCurrent
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-muted bg-muted/30 text-muted-foreground',
-          )}
-        >
-          <div
-            className={cn(
-              'flex size-5 items-center justify-center rounded-full text-xs font-semibold lg:size-6',
-              hasVoted && !isCurrent
-                ? 'bg-primary text-primary-foreground'
-                : isCurrent
-                  ? 'bg-primary-foreground text-primary'
-                  : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {hasVoted && !isCurrent ? (
-              <Check className="size-3" />
-            ) : isCategory ? (
-              index + 1
-            ) : (
-              <Trophy className="size-3" />
-            )}
-          </div>
-          <span className="whitespace-nowrap text-xs font-medium lg:text-sm">
-            {isCategory
-              ? categories[index]?.shortTitle || categories[index]?.title
-              : 'Enviar'}
-          </span>
-        </div>
-      </div>
-    )
-  }
-
-  const renderEllipsis = (key: string, isFirst: boolean) => (
-    <div
-      key={key}
-      className={cn(
-        'flex items-center gap-2',
-        !isFirst &&
-          "before:h-0.5 before:w-6 before:rounded-full before:bg-muted before:content-[''] before:lg:w-8",
-      )}
-    >
-      <div className="flex size-8 items-center justify-center text-muted-foreground">
-        <MoreHorizontal className="size-4" />
-      </div>
-    </div>
-  )
+  const total = categories.length
+  const voted = new Set(votes.map((v) => v.categoryId))
+  const isReview = currentStep === total
+  const percent = total > 0 ? (voted.size / total) * 100 : 0
 
   return (
-    <div className="mb-8">
-      {/* Progress bar */}
-      <div className="mb-4">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-medium text-muted-foreground">
-            {isSummaryStep
-              ? 'Revisar e Enviar'
-              : `Categoria ${currentStep + 1} de ${totalSteps}`}
+    <>
+      <div className="sticky top-[60px] z-20 -mx-4 mb-6 border-b border-border bg-background/85 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:hidden">
+        <div className="mb-2 flex items-baseline justify-between text-sm">
+          <span className="font-medium">
+            {isReview
+              ? 'Revisão da cédula'
+              : `Categoria ${currentStep + 1} de ${total}`}
           </span>
-          <span className="font-mono text-sm text-primary">
-            {Math.round((votes.length / totalSteps) * 100)}% Completo
+          <span className="tabular-nums text-muted-foreground">
+            {voted.size} de {total} votadas
           </span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-secondary">
+        <div className="h-1 overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${(votes.length / totalSteps) * 100}%` }}
+            className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+            style={{ width: `${percent}%` }}
           />
         </div>
       </div>
 
-      {/* Mobile: Compact pill indicator */}
-      <div className="flex items-center justify-center gap-1.5 py-2 md:hidden">
-        <div className="flex items-center gap-1.5">
-          {categories.map((category, index) => {
-            const hasVoted = votes.some((v) => v.categoryId === category.id)
-            const isCurrent = index === currentStep
-
-            return (
+      <nav aria-label="Categorias da cédula" className="hidden lg:block">
+        <div className="sticky top-[84px] flex max-h-[calc(100vh-108px)] flex-col">
+          <div className="mb-4 pr-2">
+            <p className="font-awards text-2xl font-bold">Sua cédula</p>
+            <p className="mb-3 text-sm tabular-nums text-muted-foreground">
+              {voted.size} de {total} categorias votadas
+            </p>
+            <div className="h-1 overflow-hidden rounded-full bg-muted">
               <div
-                key={category.id}
-                className={cn(
-                  'h-2 rounded-full transition-all duration-300',
-                  isCurrent
-                    ? 'w-8 bg-primary'
-                    : hasVoted
-                      ? 'w-2 bg-primary'
-                      : 'w-2 bg-muted',
-                )}
+                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+                style={{ width: `${percent}%` }}
               />
-            )
-          })}
-          {/* Summary dot */}
-          <div
-            className={cn(
-              'h-2 rounded-full transition-all duration-300',
-              isSummaryStep
-                ? 'w-8 bg-primary'
-                : votes.length === totalSteps
-                  ? 'w-2 bg-primary'
-                  : 'w-2 bg-muted',
-            )}
-          />
+            </div>
+          </div>
+          <ol className="-ml-3 min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-6 pr-2">
+            {categories.map((category, index) => {
+              const isCurrent = index === currentStep
+              const hasVote = voted.has(category.id)
+              return (
+                <li key={category.id} style={categoryHue(index)}>
+                  <button
+                    type="button"
+                    onClick={() => onJump(index)}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    className={cn(
+                      'grid min-h-10 w-full grid-cols-[1.75rem_minmax(0,1fr)_1rem] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      isCurrent
+                        ? 'bg-muted text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                    )}
+                  >
+                    <span className="font-awards text-base font-bold tabular-nums text-[hsl(var(--cat))]">
+                      {categoryNumber(index)}
+                    </span>
+                    <span className="truncate">
+                      {category.shortTitle || category.title}
+                    </span>
+                    {hasVote && (
+                      <Check
+                        className="size-4 text-primary"
+                        aria-label="votada"
+                      />
+                    )}
+                  </button>
+                </li>
+              )
+            })}
+            <li className="pt-2">
+              <button
+                type="button"
+                onClick={() => onJump(total)}
+                aria-current={isReview ? 'step' : undefined}
+                className={cn(
+                  'flex min-h-10 w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  isReview ? 'bg-muted' : 'hover:bg-muted/60',
+                )}
+              >
+                Revisar e enviar
+              </button>
+            </li>
+          </ol>
         </div>
-      </div>
-
-      {/* Mobile: Current category name */}
-      <div className="flex items-center justify-center md:hidden">
-        <span className="text-sm font-medium text-foreground">
-          {isSummaryStep ? 'Revisar e Enviar' : categories[currentStep]?.title}
-        </span>
-      </div>
-
-      {/* Desktop: Pagination-style step indicators */}
-      <div className="hidden md:block">
-        <div className="flex items-center justify-center gap-0 py-2">
-          {visibleSteps.map((step, idx) => {
-            const isFirst = idx === 0
-
-            if (step === 'ellipsis-start' || step === 'ellipsis-end') {
-              return renderEllipsis(step, isFirst)
-            }
-
-            return renderStep(step, isFirst)
-          })}
-        </div>
-      </div>
-    </div>
+      </nav>
+    </>
   )
 }

@@ -108,3 +108,77 @@
     scrollbar-width: none; 
   }
 }
+/* =========================
+   Bench Awards — Amethyst
+   =========================
+   Scoped palette for the awards pages and the reveal stage, from the Bench livestream
+   overlay ("Ametista"): aubergine ink, Bench Yellow #FFE500 and violet #7B3FE4.
+   Yellow is reserved for "your vote" and "the winner"; violet carries structure and light. */
+.awards-amethyst {
+  --background: 255 47.1% 6.7%; /* #0D0919 */
+  --foreground: 265.7 36.8% 96.3%; /* #F5F2F9 */
+  --card: 255 41.2% 13.3%; /* #1B1430 */
+  --card-foreground: 265.7 36.8% 96.3%;
+  --popover: 255 40% 15.7%; /* #201838 */
+  --popover-foreground: 265.7 36.8% 96.3%;
+  --primary: 53.9 100% 50%; /* #FFE500 */
+  --primary-foreground: 255 47.1% 6.7%;
+  --secondary: 261.8 75.3% 57.1%; /* #7B3FE4 */
+  --secondary-foreground: 0 0% 100%;
+  --muted: 255 32.7% 19.2%; /* #292141 */
+  --muted-foreground: 249.7 19.3% 68.4%; /* #A49FBE */
+  --accent: 255 32.7% 19.2%;
+  --accent-foreground: 265.7 36.8% 96.3%;
+  --destructive: 349 100% 68%; /* #FF5C7A */
+  --destructive-foreground: 255 47.1% 6.7%;
+  --border: 255 32.7% 19.2%; /* #292141 */
+  --input: 254.6 29.6% 24.5%; /* #352C51 */
+  --ring: 53.9 100% 50%;
+  --radius: 0.625rem;
+  --success: 154 69.4% 55.1%; /* #3DDC97 */
+  --success-foreground: 255 47.1% 6.7%;
+  --auxiliary: 261.3 83.9% 68.4%; /* #9B6BF2 */
+
+  --violet-soft: 261.3 83.9% 68.4%; /* #9B6BF2 */
+
+  /* Category accents, cycled by category order (the overlay's chart colors). */
+  --hue-1: 261.3 83.9% 68.4%; /* violet #9B6BF2 */
+  --hue-2: 23.8 100% 61.9%; /* orange #FF8A3D */
+  --hue-3: 154 69.4% 55.1%; /* green #3DDC97 */
+  --hue-4: 228.1 99.9% 71.6%; /* blue #6E8BFF */
+  --hue-5: 349 100% 68%; /* pink #FF5C7A */
+
+  /* Podium: gold is Bench Yellow (--primary). */
+  --medal-silver: 249 21.3% 81.6%; /* #C9C6DA */
+  --medal-bronze: 24.6 68.4% 61.6%; /* #E0915A */
+  --plinth: 255.9 38.6% 17.3%; /* #241B3D, behind product photos */
+  --stage: 253.8 52% 4.9%; /* #090613, the reveal backdrop */
+  --awards-shadow: 0 10px 24px -4px hsl(275 55% 4% / 0.5), 0 1px 2px -3px hsl(275 55% 4% / 0.5);
+
+  color-scheme: dark;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Display type for the awards: the site's Montserrat, tracked in a touch
+   because it runs wide at heavy weights and large sizes. */
+.awards-amethyst .font-awards {
+  letter-spacing: -0.02em;
+}
+
+/* Product photos sit on a plinth; a white hairline keeps their edge on dark surfaces. */
+.awards-amethyst .awards-photo {
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+}
+
+@keyframes awards-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

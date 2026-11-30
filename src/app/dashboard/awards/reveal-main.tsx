@@ -1,19 +1,12 @@
 'use client'
 
 import { gql, useQuery } from '@apollo/client'
-import { RevealCeremony } from '@/components/awards-reveal/reveal-ceremony'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import {
-  type Awards,
-  type AwardsCategory,
-  type AwardsCategoryOption,
-  type Product,
-} from '@/types'
 import { useAuthHeaders } from '@/components/auth-token-provider'
+import { RevealStage } from '@/components/awards-reveal/reveal-stage'
+import type { RevealAwards } from '@/components/awards-reveal/reveal-model'
 
 const GET_ALL_AWARDS = gql`
-  query GetAllAwards {
+  query GetAllAwardsForReveal {
     allAwards {
       id
       year
@@ -49,51 +42,47 @@ const GET_ALL_AWARDS = gql`
   }
 `
 
-export function AwardsRevealMain() {
+export function AwardsRevealMain({ onExit }: { onExit: () => void }) {
   const authHeaders = useAuthHeaders()
-  const { data, loading } = useQuery<{
-    allAwards: (Awards & {
-      categories: (AwardsCategory & {
-        options: (AwardsCategoryOption & {
-          product: Product
-        })[]
-      })[]
-    })[]
-  }>(GET_ALL_AWARDS, {
-    fetchPolicy: 'cache-and-network',
-    context: {
-      headers: {
-        ...authHeaders,
-      },
+  const { data, loading, error } = useQuery<{ allAwards: RevealAwards[] }>(
+    GET_ALL_AWARDS,
+    {
+      // Always read fresh counts: the ceremony is the moment the votes are final.
+      fetchPolicy: 'network-only',
+      context: { headers: { ...authHeaders } },
     },
-  })
-
-  const allAwards = data?.allAwards || []
+  )
 
   if (loading && !data) {
     return (
-      <div className="space-y-8">
-        <Skeleton className="h-10 w-40" />
-        <div className="space-y-8">
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-48" />
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <Skeleton className="h-4 w-32" />
-                <div className="space-y-4">
-                  <Skeleton className="h-24 w-full" />
-                  <Skeleton className="h-24 w-full" />
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="flex h-full items-center justify-center">
+        <p className="animate-pulse font-awards text-3xl font-bold text-muted-foreground">
+          Preparando o palco…
+        </p>
       </div>
     )
   }
 
-  return <RevealCeremony allAwards={allAwards} />
+  if (error && !data) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
+        <p className="font-awards text-3xl font-bold">
+          Não foi possível carregar os votos
+        </p>
+        <p className="max-w-md text-muted-foreground">
+          {error.message}. Confira se a API está no ar e abra a revelação de
+          novo.
+        </p>
+        <button
+          type="button"
+          onClick={onExit}
+          className="rounded-full bg-muted px-5 py-2.5 text-sm font-medium"
+        >
+          Fechar
+        </button>
+      </div>
+    )
+  }
+
+  return <RevealStage allAwards={data?.allAwards ?? []} onExit={onExit} />
 }

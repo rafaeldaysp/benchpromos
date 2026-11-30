@@ -1,95 +1,90 @@
 'use client'
 
-import { cn } from '@/lib/utils'
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Check } from 'lucide-react'
 import Image from 'next/image'
-import type { AwardsCategoryOption, Product } from '@/types'
-
-type OptionWithProduct = AwardsCategoryOption & {
-  product: Product
-}
+import { Check } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { optionName, type EnhancedOption } from './types'
 
 interface LaptopCardProps {
-  option: OptionWithProduct
+  option: EnhancedOption
   isSelected: boolean
   onSelect: () => void
 }
 
+/**
+ * A nominee. Behaves as a radio inside the category's radiogroup; the yellow ring
+ * and the "Seu voto" tag are the only yellow on the page, so a pick reads at a glance.
+ */
 export function LaptopCard({ option, isSelected, onSelect }: LaptopCardProps) {
   return (
-    <Card
-      className={cn(
-        'group relative cursor-pointer overflow-hidden transition-all duration-300 hover:scale-[1.02]',
-        isSelected
-          ? 'border-primary bg-primary/5 ring-2 ring-primary'
-          : 'bg-card hover:border-primary/50',
-      )}
+    <button
+      type="button"
+      role="radio"
+      aria-checked={isSelected}
       onClick={onSelect}
+      className={cn(
+        // 16px outer radius = 10px plinth radius + 6px padding.
+        'group relative flex h-full flex-row rounded-2xl bg-card p-1.5 text-left ring-1 transition-[box-shadow,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col',
+        isSelected
+          ? 'shadow-[0_0_0_6px_hsl(var(--primary)/0.12)] ring-2 ring-primary'
+          : 'ring-foreground/[0.08] hover:bg-popover hover:ring-foreground/25',
+      )}
     >
-      {/* Selection indicator */}
-      <div
-        className={cn(
-          'absolute right-3 top-3 z-10 flex size-7 items-center justify-center rounded-full transition-all duration-300',
-          isSelected
-            ? 'scale-100 bg-primary text-primary-foreground'
-            : 'scale-90 bg-muted text-muted-foreground opacity-0 group-hover:scale-100 group-hover:opacity-100',
-        )}
-      >
-        <Check className="size-4" />
-      </div>
-
-      {/* Product image */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-secondary/30">
+      <div className="relative aspect-square w-2/5 shrink-0 overflow-hidden rounded-[10px] bg-plinth sm:aspect-[4/3] sm:w-auto">
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_45%,hsl(var(--cat,var(--hue-1))/0.4),transparent_75%)]"
+        />
         <Image
-          src={option.product.imageUrl}
-          alt={option.title || option.product.name}
+          src={option.product.imageUrl || '/placeholder.svg'}
+          alt={optionName(option)}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="object-contain transition-transform duration-500 group-hover:scale-105"
+          sizes="(max-width: 640px) 40vw, (max-width: 1280px) 45vw, 30vw"
+          className="object-contain p-3 drop-shadow-[0_16px_20px_rgba(0,0,0,0.5)] transition-transform duration-500 ease-out group-hover:scale-[1.03] sm:p-6"
         />
         {option.badge && (
-          <Badge
-            variant="secondary"
-            className="absolute bottom-3 left-3 bg-background/90 backdrop-blur-sm"
-          >
+          <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-background/80 px-2 py-0.5 text-xs font-medium backdrop-blur sm:left-3 sm:top-3 sm:px-2.5 sm:py-1">
             {option.badge}
-          </Badge>
+          </span>
         )}
+        <span
+          aria-hidden
+          className={cn(
+            'absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground transition-[opacity,transform,filter] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] sm:right-3 sm:top-3 sm:size-8',
+            isSelected
+              ? 'scale-100 opacity-100 blur-0'
+              : 'scale-[0.25] opacity-0 blur-sm',
+          )}
+        >
+          <Check className="size-4" strokeWidth={3} />
+        </span>
       </div>
 
-      <CardContent className="p-4">
-        <div className="mb-2">
-          {option.brand && (
-            <p className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">
-              {option.brand}
-            </p>
-          )}
-          <h3 className="line-clamp-1 text-lg font-semibold leading-tight">
-            {option.title || option.product.name}
-          </h3>
-        </div>
-
+      <div className="flex min-w-0 flex-1 flex-col px-3 py-2 sm:px-3.5 sm:pb-3 sm:pt-4">
+        {option.brand && (
+          <p className="mb-0.5 text-sm font-medium text-violet-soft">
+            {option.brand}
+          </p>
+        )}
+        <h3 className="text-balance font-awards text-2xl font-bold leading-[1.02] sm:text-[1.75rem]">
+          {optionName(option)}
+        </h3>
         {option.subtitle && (
-          <p className="mb-3 line-clamp-3 text-sm text-muted-foreground">
+          <p className="mt-1.5 line-clamp-2 text-pretty text-sm text-muted-foreground sm:mt-2 sm:line-clamp-3">
             {option.subtitle}
           </p>
         )}
-
-        <div className="flex items-center justify-between">
-          <span
-            className={cn(
-              'rounded-full px-2 py-1 text-xs font-medium transition-colors',
-              isSelected
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {isSelected ? 'Selecionado' : 'Clique para votar'}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+        <span
+          className={cn(
+            'mt-auto self-start pt-2 text-sm font-semibold transition-colors sm:pt-4',
+            isSelected
+              ? 'text-primary'
+              : 'text-muted-foreground group-hover:text-foreground',
+          )}
+        >
+          {isSelected ? 'Seu voto' : 'Escolher este'}
+        </span>
+      </div>
+    </button>
   )
 }

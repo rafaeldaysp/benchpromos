@@ -1,20 +1,16 @@
+import { gql } from '@apollo/client'
+import { getCurrentUserToken } from '@/app/_actions/user'
+import { AwardsShell } from '@/components/awards-v2/awards-shell'
 import { getClient } from '@/lib/apollo'
 import {
-  type Awards,
-  type AwardsCategory,
   type AwardsCategoryOption,
   type AwardsCategoryOptionVote,
-  type Product,
 } from '@/types'
-import { gql } from '@apollo/client'
-import { BenchAwards } from './main'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { getCurrentUserToken } from '@/app/_actions/user'
+import { BenchAwards, type EnhancedAwards } from './main'
 
-const GET_AWARDS_2025 = gql`
-  query GetAwards2025($year: Int) {
-    allAwards(year: $year) {
+const GET_AWARDS = gql`
+  query GetAwardsEditions {
+    allAwards {
       id
       year
       isActive
@@ -49,8 +45,8 @@ const GET_AWARDS_2025 = gql`
 `
 
 const GET_MY_VOTES = gql`
-  query GetMyAwardsVotes($year: Int) {
-    myAwardsVotes(year: $year) {
+  query GetMyAwardsVotes {
+    myAwardsVotes {
       id
       userId
       awardsCategoryOptionId
@@ -61,54 +57,55 @@ const GET_MY_VOTES = gql`
   }
 `
 
-export default async function Awards2025Page() {
+type MyVote = AwardsCategoryOptionVote & {
+  awardsCategoryOption: AwardsCategoryOption
+}
+
+export default async function AwardsPage() {
   const token = await getCurrentUserToken()
 
-  const { data } = await getClient().query<{
-    allAwards: (Awards & {
-      categories: (AwardsCategory & {
-        options: (AwardsCategoryOption & {
-          product: Product
-          _count: { votes: number }
-        })[]
-      })[]
-    })[]
-  }>({
-    query: GET_AWARDS_2025,
-    variables: { year: 2025 },
-  })
+  // Editions and the visitor's votes don't depend on each other: fetch both at once
+  // and keep only the votes that belong to the edition on display.
+  const [{ data }, myVotesResult] = await Promise.all([
+    getClient().query<{ allAwards: EnhancedAwards[] }>({ query: GET_AWARDS }),
+    token
+      ? getClient().query<{ myAwardsVotes: MyVote[] }>({
+          query: GET_MY_VOTES,
+          context: { headers: { Authorization: `Bearer ${token}` } },
+          errorPolicy: 'ignore',
+        })
+      : Promise.resolve(null),
+  ])
 
-  const { data: myVotesData } = await getClient().query<{
-    myAwardsVotes: (AwardsCategoryOptionVote & {
-      awardsCategoryOption: AwardsCategoryOption
-    })[]
-  }>({
-    query: GET_MY_VOTES,
-    variables: { year: 2025 },
-    context: {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-    errorPolicy: 'ignore',
-  })
+  // allAwards comes ordered by year, newest first.
+  const awards = data?.allAwards?.[0]
 
-  // Find the 2025 awards
-  const awards2025 = data?.allAwards.find((award) => award.year === 2025)
-  const myVotes = myVotesData?.myAwardsVotes || []
-
-  if (!awards2025) {
+  if (!awards) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold">Prêmios 2025 não encontrados</h1>
-          <p className="text-muted-foreground">
-            Os prêmios de 2025 ainda não estão disponíveis.
+      <AwardsShell>
+        <div className="mx-auto flex min-h-[70vh] max-w-xl flex-col justify-center px-6">
+          <h1 className="font-awards text-6xl font-extrabold leading-[0.9]">
+            Bench Awards
+          </h1>
+          <p className="mt-4 text-lg text-muted-foreground">
+            A próxima edição ainda não começou. Quando a votação abrir, ela
+            aparece aqui.
           </p>
         </div>
-      </div>
+      </AwardsShell>
     )
   }
 
-  return <BenchAwards awards={awards2025} myVotes={myVotes} token={token} />
+  const optionIds = new Set(
+    awards.categories.flatMap((category) => category.options.map((o) => o.id)),
+  )
+  const myVotes = (myVotesResult?.data?.myAwardsVotes ?? []).filter((vote) =>
+    optionIds.has(vote.awardsCategoryOptionId),
+  )
+
+  return (
+    <AwardsShell>
+      <BenchAwards awards={awards} myVotes={myVotes} token={token} />
+    </AwardsShell>
+  )
 }

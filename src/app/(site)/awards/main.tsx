@@ -1,25 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { gql, useMutation } from '@apollo/client'
 import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
-import { VotingProgress } from '@/components/awards-v2/voting-progress'
-import { CategoryVoting } from '@/components/awards-v2/category-voting'
-import { VotingSummary } from '@/components/awards-v2/voting-summary'
-import { VotingSuccess } from '@/components/awards-v2/voting-success'
-import { VotingHeader } from '@/components/awards-v2/voting-header'
-import { VotingResults } from '@/components/awards-v2/voting-results'
-import { VotingClosed } from '@/components/awards-v2/voting-closed'
-import { GiveawayBanner } from '@/components/awards-v2/giveaway-banner'
-import {
-  type Awards,
-  type AwardsCategory,
-  type AwardsCategoryOption,
-  type AwardsCategoryOptionVote,
-  type Product,
-} from '@/types'
 import { LoginPopup } from '@/components/login-popup'
+import { CategoryVoting } from '@/components/awards-v2/category-voting'
+import { GiveawayBanner } from '@/components/awards-v2/giveaway-banner'
+import { AwardsHero } from '@/components/awards-v2/voting-header'
+import { VotingClosed } from '@/components/awards-v2/voting-closed'
+import { VotingProgress } from '@/components/awards-v2/voting-progress'
+import { VotingResults } from '@/components/awards-v2/voting-results'
+import { VotingSuccess } from '@/components/awards-v2/voting-success'
+import { VotingSummary } from '@/components/awards-v2/voting-summary'
+import type { EnhancedAwards, Vote } from '@/components/awards-v2/types'
+import type { AwardsCategoryOption, AwardsCategoryOptionVote } from '@/types'
+
+export type { EnhancedAwards, Vote }
 
 const VOTE_ON_AWARDS_CATEGORIES = gql`
   mutation VoteOnAwardsCategories($votes: [VoteOnAwardsCategoryInput!]!) {
@@ -33,20 +30,6 @@ const VOTE_ON_AWARDS_CATEGORIES = gql`
   }
 `
 
-export type Vote = {
-  categoryId: string
-  optionId: string
-}
-
-type EnhancedAwards = Awards & {
-  categories: (AwardsCategory & {
-    options: (AwardsCategoryOption & {
-      product: Product
-      _count: { votes: number }
-    })[]
-  })[]
-}
-
 interface BenchAwardsProps {
   awards: EnhancedAwards
   myVotes: (AwardsCategoryOptionVote & {
@@ -57,22 +40,23 @@ interface BenchAwardsProps {
 
 export function BenchAwards({ awards, myVotes, token }: BenchAwardsProps) {
   const router = useRouter()
+  const ballotRef = useRef<HTMLDivElement>(null)
 
-  // Initialize votes from existing user votes
-  const initialVotes: Vote[] = awards.categories
-    .map((category) => {
-      const userVote = category.options?.find((option) =>
-        myVotes.some((vote) => option.id === vote.awardsCategoryOptionId),
+  const [votes, setVotes] = useState<Vote[]>(() =>
+    awards.categories.flatMap((category) => {
+      const voted = category.options.find((option) =>
+        myVotes.some((vote) => vote.awardsCategoryOptionId === option.id),
       )
-      return userVote
-        ? { categoryId: category.id, optionId: userVote.id }
-        : null
-    })
-    .filter((vote): vote is Vote => vote !== null)
-
+      return voted ? [{ categoryId: category.id, optionId: voted.id }] : []
+    }),
+  )
   const [currentStep, setCurrentStep] = useState(0)
-  const [votes, setVotes] = useState<Vote[]>(initialVotes)
-  const [isSubmitted, setIsSubmitted] = useState(myVotes.length > 0)
+  // Only a complete ballot counts as sent: someone whose ballot is missing a
+  // category (e.g. one added later) lands back on the ballot to finish it.
+  const [isSubmitted, setIsSubmitted] = useState(
+    () => votes.length > 0 && votes.length === awards.categories.length,
+  )
+  const [justSubmitted, setJustSubmitted] = useState(false)
   const [openLoginPopup, setOpenLoginPopup] = useState(false)
 
   const [submitVotes, { loading: isSubmitting }] = useMutation(
@@ -83,144 +67,117 @@ export function BenchAwards({ awards, myVotes, token }: BenchAwardsProps) {
       },
       onCompleted() {
         setIsSubmitted(true)
-        toast.success('Votos enviados com sucesso!')
+        setJustSubmitted(true)
+        toast.success('Cédula enviada!')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
         router.refresh()
       },
-      context: {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      },
+      context: { headers: { Authorization: `Bearer ${token}` } },
       refetchQueries: ['GetMyAwardsVotes'],
     },
   )
 
-  const totalCategories = awards.categories.length
-  const isLastCategory = currentStep === totalCategories - 1
-  const isSummaryStep = currentStep === totalCategories
-  const currentCategory = awards.categories[currentStep]
+  if (awards.showResults) return <VotingResults awards={awards} votes={votes} />
+  if (!awards.isActive) return <VotingClosed awards={awards} votes={votes} />
+  if (isSubmitted) {
+    return (
+      <VotingSuccess
+        awards={awards}
+        votes={votes}
+        justSubmitted={justSubmitted}
+      />
+    )
+  }
+
+  const total = awards.categories.length
+  const isReview = currentStep === total
+  const category = awards.categories[currentStep]
+
+  const goTo = (step: number) => {
+    setCurrentStep(Math.max(0, Math.min(total, step)))
+    // Bring the ballot's top into view, but don't yank the page if it's already there.
+    const top = ballotRef.current?.getBoundingClientRect().top ?? 0
+    if (top < 0) {
+      ballotRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   const handleVote = (categoryId: string, optionId: string) => {
-    // Check if user is logged in
     if (!token) {
       setOpenLoginPopup(true)
       return
     }
-
-    // Update local state only - no API call yet
-    setVotes((prev) => {
-      const existingVoteIndex = prev.findIndex(
-        (v) => v.categoryId === categoryId,
-      )
-      if (existingVoteIndex >= 0) {
-        const newVotes = [...prev]
-        newVotes[existingVoteIndex] = { categoryId, optionId }
-        return newVotes
-      }
-      return [...prev, { categoryId, optionId }]
-    })
-  }
-
-  const getCurrentVote = (categoryId: string) => {
-    return votes.find((v) => v.categoryId === categoryId)?.optionId
-  }
-
-  const handleNext = () => {
-    if (currentStep < totalCategories) {
-      setCurrentStep((prev) => prev + 1)
-    }
-  }
-
-  const handleBack = () => {
-    if (currentStep > 0) {
-      setCurrentStep((prev) => prev - 1)
-    }
+    setVotes((prev) => [
+      ...prev.filter((v) => v.categoryId !== categoryId),
+      { categoryId, optionId },
+    ])
   }
 
   const handleSubmit = async () => {
     if (!token) {
-      toast.error('Você precisa estar logado para enviar seus votos')
+      setOpenLoginPopup(true)
       return
     }
-
-    if (votes.length === 0) {
-      toast.error('Você precisa votar em pelo menos uma categoria')
+    if (votes.length !== total) {
+      toast.error('Vote em todas as categorias antes de enviar a cédula.')
       return
     }
-
-    // Submit all votes at once
     await submitVotes({
       variables: {
-        votes: votes.map((vote) => ({
-          awardsCategoryOptionId: vote.optionId,
-        })),
+        votes: votes.map((vote) => ({ awardsCategoryOptionId: vote.optionId })),
       },
     })
   }
 
-  const handleRestart = () => {
-    setCurrentStep(0)
-    setIsSubmitted(false)
-  }
-
-  // Show results if showResults is true
-  if (awards.showResults) {
-    return <VotingResults awards={awards} votes={votes} />
-  }
-
-  // Check if awards is active
-  if (!awards.isActive) {
-    return <VotingClosed awards={awards} votes={votes} />
-  }
-
-  if (isSubmitted) {
-    return (
-      <div className="mx-auto space-y-8 px-4 sm:container">
-        <VotingSuccess
-          awards={awards}
-          votes={votes}
-          onRestart={handleRestart}
-        />
-      </div>
-    )
-  }
-
   return (
-    <main className="space-y-8">
+    <main>
       {openLoginPopup && (
         <LoginPopup open={openLoginPopup} setOpen={setOpenLoginPopup} />
       )}
 
-      <VotingHeader year={awards.year} />
-      <div className="relative mx-auto space-y-8 px-4 sm:container">
-        <GiveawayBanner hasVoted={false} />
+      <AwardsHero
+        year={awards.year}
+        status="open"
+        lede={`Escolha o melhor notebook em cada uma das ${total} categorias. Seus votos só contam depois que você enviar a cédula no final.`}
+        aside={<GiveawayBanner hasVoted={false} />}
+      />
 
+      <div
+        ref={ballotRef}
+        className="container scroll-mt-[72px] pb-16 max-sm:px-4 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-12"
+      >
         <VotingProgress
           currentStep={currentStep}
-          totalSteps={totalCategories}
           categories={awards.categories}
           votes={votes}
+          onJump={goTo}
         />
 
-        {isSummaryStep ? (
-          <VotingSummary
-            awards={awards}
-            votes={votes}
-            onBack={handleBack}
-            onSubmit={handleSubmit}
-            isSubmitting={isSubmitting}
-          />
-        ) : (
-          <CategoryVoting
-            category={currentCategory}
-            selectedOptionId={getCurrentVote(currentCategory.id)}
-            onVote={(optionId) => handleVote(currentCategory.id, optionId)}
-            onNext={handleNext}
-            onBack={handleBack}
-            isFirstCategory={currentStep === 0}
-            isLastCategory={isLastCategory}
-          />
-        )}
+        <div className="min-w-0">
+          {isReview ? (
+            <VotingSummary
+              awards={awards}
+              votes={votes}
+              onBack={() => goTo(total - 1)}
+              onEdit={goTo}
+              onSubmit={handleSubmit}
+              isSubmitting={isSubmitting}
+            />
+          ) : (
+            <CategoryVoting
+              key={category.id}
+              category={category}
+              index={currentStep}
+              total={total}
+              selectedOptionId={
+                votes.find((v) => v.categoryId === category.id)?.optionId
+              }
+              onVote={(optionId) => handleVote(category.id, optionId)}
+              onNext={() => goTo(currentStep + 1)}
+              onBack={() => goTo(currentStep - 1)}
+            />
+          )}
+        </div>
       </div>
     </main>
   )

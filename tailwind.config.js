@@ -17,6 +17,10 @@ module.exports = {
     },
     extend: {
       colors: {
+        // Defined only inside .awards-amethyst.
+        plinth: 'hsl(var(--plinth))',
+        stage: 'hsl(var(--stage))',
+        'violet-soft': 'hsl(var(--violet-soft))',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
