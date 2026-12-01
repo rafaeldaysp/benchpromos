@@ -1,9 +1,9 @@
 'use client'
 
 import { gql, useMutation, useQuery } from '@apollo/client'
+import { GripVertical } from 'lucide-react'
 import { useState } from 'react'
 
-import { DashboardItemCard } from '@/components/dashboard-item-card'
 import { AwardsCategoryForm } from '@/components/forms/create-awards.form'
 import { AwardsForm } from '@/components/forms/awards-form'
 import { Icons } from '@/components/icons'
@@ -21,8 +21,13 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Sortable,
+  SortableContent,
+  SortableItem,
+  SortableItemHandle,
+} from '@/components/ui/sortable'
 import {
   Sheet,
   SheetContent,
@@ -37,7 +42,6 @@ import {
   type AwardsCategory,
   type AwardsCategoryOption,
   type Product,
-  type AwardsCategoryOptionVote,
 } from '@/types'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -54,6 +58,14 @@ const DELETE_AWARDS_CATEGORY = gql`
 const DELETE_AWARDS = gql`
   mutation DeleteAwards($id: ID!) {
     removeAwards(id: $id) {
+      id
+    }
+  }
+`
+
+const REORDER_AWARDS_CATEGORIES = gql`
+  mutation ReorderAwardsCategories($awardsId: ID!, $categoryIds: [ID!]!) {
+    reorderAwardsCategories(awardsId: $awardsId, categoryIds: $categoryIds) {
       id
     }
   }
@@ -95,16 +107,6 @@ const GET_ALL_AWARDS = gql`
     }
   }
 `
-
-interface AwardsDashboardMainProps {
-  allAwards: (Awards & {
-    categories: (AwardsCategory & {
-      options: (AwardsCategoryOption & {
-        product: Product
-      })[]
-    })[]
-  })[]
-}
 
 export function AwardsDashboardMain() {
   const authHeaders = useAuthHeaders()
@@ -201,6 +203,45 @@ export function AwardsDashboardMain() {
     },
     refetchQueries: ['GetAllAwards'],
   })
+
+  // Order dragged in but not yet confirmed by the API, per edition. Rendering
+  // from it keeps the list where it was dropped while the save is in flight.
+  const [pendingOrder, setPendingOrder] = useState<Record<string, string[]>>({})
+
+  const [reorderAwardsCategories, { loading: isReordering }] = useMutation(
+    REORDER_AWARDS_CATEGORIES,
+    {
+      context: {
+        headers: {
+          ...authHeaders,
+        },
+      },
+      refetchQueries: ['GetAllAwards'],
+      awaitRefetchQueries: true,
+    },
+  )
+
+  const handleReorder = async (awardsId: string, categoryIds: string[]) => {
+    setPendingOrder((prev) => ({ ...prev, [awardsId]: categoryIds }))
+    try {
+      await reorderAwardsCategories({ variables: { awardsId, categoryIds } })
+      toast.success('Ordem das categorias salva.')
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar a nova ordem.',
+      )
+    } finally {
+      // Either the refetch now carries the saved order, or the save failed and
+      // the list goes back to the order the API has.
+      setPendingOrder((prev) => {
+        const next = { ...prev }
+        delete next[awardsId]
+        return next
+      })
+    }
+  }
 
   const sortedAwards = [...allAwards].sort((a, b) => b.year - a.year)
 
@@ -364,207 +405,242 @@ export function AwardsDashboardMain() {
                   </div>
 
                   {awards.categories.length > 0 ? (
-                    <div className="space-y-4">
-                      {awards.categories.map((category) => {
-                        const totalVotes = category.options.reduce(
-                          (sum, option) => sum + (option._count?.votes || 0),
-                          0,
+                    <Sortable
+                      value={orderedCategories(
+                        awards.categories,
+                        pendingOrder[awards.id],
+                      )}
+                      getItemValue={(category) => category.id}
+                      onValueChange={(categories) =>
+                        handleReorder(
+                          awards.id,
+                          categories.map((category) => category.id),
                         )
+                      }
+                    >
+                      <SortableContent className="space-y-4">
+                        {orderedCategories(
+                          awards.categories,
+                          pendingOrder[awards.id],
+                        ).map((category, position) => {
+                          const totalVotes = category.options.reduce(
+                            (sum, option) => sum + (option._count?.votes || 0),
+                            0,
+                          )
 
-                        const isExpanded = expandedCategories.has(category.id)
-                        const isRefetching = refetchingCategory === category.id
+                          const isExpanded = expandedCategories.has(category.id)
+                          const isRefetching =
+                            refetchingCategory === category.id
 
-                        return (
-                          <div
-                            key={category.id}
-                            className="space-y-3 rounded-lg border p-4"
-                          >
-                            <div className="flex w-full flex-col-reverse items-start justify-between gap-y-2 sm:flex-row">
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                  {category.icon && (
-                                    <span className="text-lg">
-                                      {category.icon}
+                          return (
+                            <SortableItem
+                              key={category.id}
+                              value={category.id}
+                              className="space-y-3 rounded-lg border bg-card p-4 data-[dragging]:relative data-[dragging]:z-10 data-[dragging]:shadow-lg"
+                            >
+                              <div className="flex w-full flex-col-reverse items-start justify-between gap-y-2 sm:flex-row">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <SortableItemHandle
+                                      disabled={isReordering}
+                                      aria-label={`Mover ${category.title}`}
+                                      title="Arraste para reordenar"
+                                      className="-my-2 -ml-2 flex size-10 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                    >
+                                      <GripVertical
+                                        className="size-4"
+                                        aria-hidden
+                                      />
+                                    </SortableItemHandle>
+                                    <span className="w-6 text-xs font-semibold tabular-nums text-muted-foreground">
+                                      {String(position + 1).padStart(2, '0')}
                                     </span>
+                                    {category.icon && (
+                                      <span className="text-lg">
+                                        {category.icon}
+                                      </span>
+                                    )}
+                                    <p className="text-sm font-semibold">
+                                      {category.title}
+                                    </p>
+                                  </div>
+                                  {category.shortTitle && (
+                                    <p className="text-xs text-muted-foreground">
+                                      {category.shortTitle}
+                                    </p>
                                   )}
-                                  <p className="text-sm font-semibold">
-                                    {category.title}
+                                  <p className="text-xs text-muted-foreground">
+                                    Total de votos: {totalVotes}
                                   </p>
                                 </div>
-                                {category.shortTitle && (
-                                  <p className="text-xs text-muted-foreground">
-                                    {category.shortTitle}
-                                  </p>
-                                )}
-                                <p className="text-xs text-muted-foreground">
-                                  Total de votos: {totalVotes}
-                                </p>
-                              </div>
 
-                              <div className="flex gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() =>
-                                    handleToggleCategoryResults(category.id)
-                                  }
-                                  disabled={isRefetching}
-                                  title={
-                                    isExpanded
-                                      ? 'Ocultar resultados'
-                                      : 'Mostrar resultados'
-                                  }
-                                >
-                                  {isRefetching ? (
-                                    <Icons.Spinner className="size-4 animate-spin" />
-                                  ) : isExpanded ? (
-                                    <Icons.EyeOff className="size-4" />
-                                  ) : (
-                                    <Icons.Eye className="size-4" />
-                                  )}
-                                </Button>
-
-                                <Sheet
-                                  open={
-                                    openDialogs[
-                                      `awardsCategoryUpdateForm.${category.id}`
-                                    ]
-                                  }
-                                  onOpenChange={(open) =>
-                                    setOpenDialog(
-                                      `awardsCategoryUpdateForm.${category.id}`,
-                                      open,
-                                    )
-                                  }
-                                >
-                                  <SheetTrigger asChild>
-                                    <Button variant="ghost" size="icon">
-                                      <Icons.Edit className="size-4" />
-                                    </Button>
-                                  </SheetTrigger>
-                                  <SheetContent
-                                    className="w-full space-y-4 overflow-auto sm:max-w-xl"
-                                    side="left"
+                                <div className="flex gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() =>
+                                      handleToggleCategoryResults(category.id)
+                                    }
+                                    disabled={isRefetching}
+                                    title={
+                                      isExpanded
+                                        ? 'Ocultar resultados'
+                                        : 'Mostrar resultados'
+                                    }
                                   >
-                                    <SheetHeader>
-                                      <SheetTitle>EDITAR CATEGORIA</SheetTitle>
-                                    </SheetHeader>
-                                    <AwardsCategoryForm
-                                      mode="update"
-                                      awardsCategory={
-                                        category as AwardsCategory & {
-                                          options: (AwardsCategoryOption & {
-                                            product: Product
-                                          })[]
-                                        }
-                                      }
-                                      awardsId={awards.id}
-                                    />
-                                  </SheetContent>
-                                </Sheet>
+                                    {isRefetching ? (
+                                      <Icons.Spinner className="size-4 animate-spin" />
+                                    ) : isExpanded ? (
+                                      <Icons.EyeOff className="size-4" />
+                                    ) : (
+                                      <Icons.Eye className="size-4" />
+                                    )}
+                                  </Button>
 
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="text-destructive hover:text-destructive"
+                                  <Sheet
+                                    open={
+                                      openDialogs[
+                                        `awardsCategoryUpdateForm.${category.id}`
+                                      ]
+                                    }
+                                    onOpenChange={(open) =>
+                                      setOpenDialog(
+                                        `awardsCategoryUpdateForm.${category.id}`,
+                                        open,
+                                      )
+                                    }
+                                  >
+                                    <SheetTrigger asChild>
+                                      <Button variant="ghost" size="icon">
+                                        <Icons.Edit className="size-4" />
+                                      </Button>
+                                    </SheetTrigger>
+                                    <SheetContent
+                                      className="w-full space-y-4 overflow-auto sm:max-w-xl"
+                                      side="left"
                                     >
-                                      <Icons.Trash className="size-4" />
-                                    </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>
-                                        Você tem certeza?
-                                      </AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        Essa ação não pode ser desfeita.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel>
-                                        Cancelar
-                                      </AlertDialogCancel>
-                                      <AlertDialogAction
-                                        onClick={() =>
-                                          deleteAwardsCategory({
-                                            variables: { id: category.id },
-                                          })
+                                      <SheetHeader>
+                                        <SheetTitle>
+                                          EDITAR CATEGORIA
+                                        </SheetTitle>
+                                      </SheetHeader>
+                                      <AwardsCategoryForm
+                                        mode="update"
+                                        awardsCategory={
+                                          category as AwardsCategory & {
+                                            options: (AwardsCategoryOption & {
+                                              product: Product
+                                            })[]
+                                          }
                                         }
+                                        awardsId={awards.id}
+                                      />
+                                    </SheetContent>
+                                  </Sheet>
+
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-destructive hover:text-destructive"
                                       >
-                                        Continuar
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
+                                        <Icons.Trash className="size-4" />
+                                      </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle>
+                                          Você tem certeza?
+                                        </AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                          Essa ação não pode ser desfeita.
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel>
+                                          Cancelar
+                                        </AlertDialogCancel>
+                                        <AlertDialogAction
+                                          onClick={() =>
+                                            deleteAwardsCategory({
+                                              variables: { id: category.id },
+                                            })
+                                          }
+                                        >
+                                          Continuar
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </div>
                               </div>
-                            </div>
 
-                            {isExpanded && category.options.length > 0 && (
-                              <div className="space-y-2 pt-2">
-                                {Array.from(category.options)
-                                  .sort(
-                                    (a, b) =>
-                                      (b._count?.votes || 0) -
-                                      (a._count?.votes || 0),
-                                  )
-                                  .map((option) => {
-                                    const votes = option._count?.votes || 0
-                                    const percentage =
-                                      totalVotes > 0
-                                        ? (votes / totalVotes) * 100
-                                        : 0
-
-                                    return (
-                                      <div
-                                        key={option.id}
-                                        className="space-y-1"
-                                      >
-                                        <div className="flex items-center justify-between text-xs">
-                                          <span className="font-medium">
-                                            {option.brand && (
-                                              <span className="text-muted-foreground">
-                                                {option.brand}{' '}
-                                              </span>
-                                            )}
-                                            {option.title ||
-                                              option.product.name}
-                                            {option.badge && (
-                                              <Badge
-                                                variant="secondary"
-                                                className="ml-2 text-[10px]"
-                                              >
-                                                {option.badge}
-                                              </Badge>
-                                            )}
-                                          </span>
-                                          <span className="font-semibold">
-                                            {percentage.toFixed(1)}% ({votes})
-                                          </span>
-                                        </div>
-                                        <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                                          <div
-                                            className="h-full bg-primary transition-all duration-300"
-                                            style={{
-                                              width: `${percentage}%`,
-                                            }}
-                                          />
-                                        </div>
-                                        {option.subtitle && (
-                                          <p className="text-[10px] text-muted-foreground">
-                                            {option.subtitle}
-                                          </p>
-                                        )}
-                                      </div>
+                              {isExpanded && category.options.length > 0 && (
+                                <div className="space-y-2 pt-2">
+                                  {Array.from(category.options)
+                                    .sort(
+                                      (a, b) =>
+                                        (b._count?.votes || 0) -
+                                        (a._count?.votes || 0),
                                     )
-                                  })}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
+                                    .map((option) => {
+                                      const votes = option._count?.votes || 0
+                                      const percentage =
+                                        totalVotes > 0
+                                          ? (votes / totalVotes) * 100
+                                          : 0
+
+                                      return (
+                                        <div
+                                          key={option.id}
+                                          className="space-y-1"
+                                        >
+                                          <div className="flex items-center justify-between text-xs">
+                                            <span className="font-medium">
+                                              {option.brand && (
+                                                <span className="text-muted-foreground">
+                                                  {option.brand}{' '}
+                                                </span>
+                                              )}
+                                              {option.title ||
+                                                option.product.name}
+                                              {option.badge && (
+                                                <Badge
+                                                  variant="secondary"
+                                                  className="ml-2 text-[10px]"
+                                                >
+                                                  {option.badge}
+                                                </Badge>
+                                              )}
+                                            </span>
+                                            <span className="font-semibold">
+                                              {percentage.toFixed(1)}% ({votes})
+                                            </span>
+                                          </div>
+                                          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                                            <div
+                                              className="h-full bg-primary transition-all duration-300"
+                                              style={{
+                                                width: `${percentage}%`,
+                                              }}
+                                            />
+                                          </div>
+                                          {option.subtitle && (
+                                            <p className="text-[10px] text-muted-foreground">
+                                              {option.subtitle}
+                                            </p>
+                                          )}
+                                        </div>
+                                      )
+                                    })}
+                                </div>
+                              )}
+                            </SortableItem>
+                          )
+                        })}
+                      </SortableContent>
+                    </Sortable>
                   ) : (
                     <div className="flex justify-center py-8">
                       <p className="text-sm text-muted-foreground">
@@ -584,4 +660,22 @@ export function AwardsDashboardMain() {
       )}
     </div>
   )
+}
+
+/** The edition's categories in the pending dragged order, if there is one. */
+function orderedCategories<T extends { id: string }>(
+  categories: T[],
+  pending: string[] | undefined,
+) {
+  if (!pending) return categories
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  const ordered = pending.flatMap((id) => {
+    const category = byId.get(id)
+    return category ? [category] : []
+  })
+  // A category that appeared meanwhile (another admin) stays visible at the end.
+  return [
+    ...ordered,
+    ...categories.filter((category) => !pending.includes(category.id)),
+  ]
 }
