@@ -29,7 +29,7 @@ export function AwardsHero({
 }) {
   return (
     <header className="container pb-12 pt-10 max-sm:px-4 lg:pb-16 lg:pt-14">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center">
         <div className="min-w-0">
           <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-card/70 py-1.5 pl-3 pr-4 text-sm font-medium ring-1 ring-foreground/10">
             <span

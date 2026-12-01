@@ -43,7 +43,7 @@ export function VotingSuccess({
       <AwardsHero
         year={awards.year}
         status="submitted"
-        lede="Sua cédula foi enviada. Os vencedores de cada categoria serão revelados ao vivo, e você já está concorrendo no sorteio."
+        lede="Sua cédula foi enviada. Os vencedores de cada categoria serão revelados ao vivo, e você já está concorrendo aos prêmios."
         aside={<GiveawayBanner hasVoted />}
       />
       <section

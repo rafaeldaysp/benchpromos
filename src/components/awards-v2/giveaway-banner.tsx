@@ -8,39 +8,39 @@ interface GiveawayBannerProps {
   hasVoted: boolean
 }
 
-/** Giveaway rules, shown beside the masthead. Sending the ballot is the entry. */
+/** Prize rules, shown beside the masthead. Sending the ballot is the entry. */
 export function GiveawayBanner({ hasVoted }: GiveawayBannerProps) {
   return (
-    <aside className="rounded-2xl bg-card p-6 shadow-[var(--awards-shadow)] ring-1 ring-foreground/[0.08]">
-      <div className="mb-4 flex items-center gap-3">
+    <aside className="rounded-3xl bg-card p-6 shadow-[var(--awards-shadow)] ring-1 ring-foreground/[0.08] sm:p-8">
+      <div className="mb-5 flex items-center gap-4">
         <span
           className={
             hasVoted
-              ? 'flex size-10 items-center justify-center rounded-full bg-success/15 text-success'
-              : 'flex size-10 items-center justify-center rounded-full bg-secondary/20 text-violet-soft'
+              ? 'flex size-12 shrink-0 items-center justify-center rounded-full bg-success/15 text-success'
+              : 'flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary/20 text-violet-soft'
           }
         >
           {hasVoted ? (
-            <CheckCircle2 className="size-5" />
+            <CheckCircle2 className="size-6" />
           ) : (
-            <Gift className="size-5" />
+            <Gift className="size-6" />
           )}
         </span>
         <div>
-          <h2 className="font-awards text-xl font-bold leading-tight">
-            {hasVoted ? 'Você está no sorteio' : 'Vote e concorra no sorteio'}
+          <h2 className="font-awards text-2xl font-bold leading-tight sm:text-[1.75rem]">
+            {hasVoted ? 'Você está concorrendo' : 'Vote e concorra a prêmios'}
           </h2>
         </div>
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="mb-6 text-pretty text-base text-muted-foreground sm:text-lg">
         {hasVoted
           ? 'Sua cédula já conta como inscrição. Agora é só acompanhar a live.'
-          : 'Quem envia a cédula entra automaticamente no sorteio da live de premiação.'}
+          : 'Quem envia a cédula concorre automaticamente aos prêmios da live de premiação.'}
       </p>
-      <ul className="space-y-3 text-sm">
+      <ul className="space-y-4 text-base">
         <li className="flex gap-3">
           <Youtube
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            className="mt-0.5 size-5 shrink-0 text-muted-foreground"
             aria-hidden
           />
           <span>
@@ -51,11 +51,11 @@ export function GiveawayBanner({ hasVoted }: GiveawayBannerProps) {
         </li>
         <li className="flex gap-3">
           <Mail
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            className="mt-0.5 size-5 shrink-0 text-muted-foreground"
             aria-hidden
           />
           <span>
-            Se você for sorteado, responda o e-mail com a palavra-chave revelada
+            Se você for premiado, responda o e-mail com a palavra-chave revelada
             na live.
           </span>
         </li>
