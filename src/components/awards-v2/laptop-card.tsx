@@ -24,13 +24,13 @@ export function LaptopCard({ option, isSelected, onSelect }: LaptopCardProps) {
       onClick={onSelect}
       className={cn(
         // 16px outer radius = 10px plinth radius + 6px padding.
-        'group relative flex h-full flex-row rounded-2xl bg-card p-1.5 text-left ring-1 transition-[box-shadow,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col',
+        'group relative grid h-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)] content-start rounded-2xl bg-card p-1.5 text-left ring-1 transition-[box-shadow,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex sm:flex-col',
         isSelected
           ? 'shadow-[0_0_0_6px_hsl(var(--primary)/0.12)] ring-2 ring-primary'
           : 'ring-foreground/[0.08] hover:bg-popover hover:ring-foreground/25',
       )}
     >
-      <div className="relative aspect-square w-2/5 shrink-0 overflow-hidden rounded-[10px] bg-plinth sm:aspect-[4/3] sm:w-auto">
+      <div className="relative aspect-square shrink-0 self-start overflow-hidden rounded-[10px] bg-plinth sm:aspect-[4/3] sm:self-auto">
         <div
           aria-hidden
           className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_45%,hsl(var(--cat,var(--hue-1))/0.4),transparent_75%)]"
@@ -60,7 +60,9 @@ export function LaptopCard({ option, isSelected, onSelect }: LaptopCardProps) {
         </span>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col px-3 py-2 sm:px-3.5 sm:pb-3 sm:pt-4">
+      {/* On phones the name sits beside the photo and the description runs full
+          width below both, so a long description doesn't stretch the photo. */}
+      <div className="flex min-w-0 flex-col justify-center px-3 py-2 sm:justify-start sm:px-3.5 sm:pb-0 sm:pt-4">
         {option.brand && (
           <p className="mb-0.5 text-sm font-medium text-violet-soft">
             {option.brand}
@@ -69,6 +71,9 @@ export function LaptopCard({ option, isSelected, onSelect }: LaptopCardProps) {
         <h3 className="font-awards text-balance text-2xl font-bold leading-[1.02] sm:text-[1.75rem]">
           {optionName(option)}
         </h3>
+      </div>
+
+      <div className="col-span-2 flex min-w-0 flex-1 flex-col px-3 pb-2 sm:px-3.5 sm:pb-3">
         {option.subtitle && (
           <p className="mt-1.5 text-pretty text-sm text-muted-foreground sm:mt-2">
             {option.subtitle}
