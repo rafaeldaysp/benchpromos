@@ -138,7 +138,7 @@ export function BenchAwards({ awards, myVotes, token }: BenchAwardsProps) {
       <AwardsHero
         year={awards.year}
         status="open"
-        lede={`Escolha o melhor notebook em cada uma das ${total} categorias. Seus votos só contam depois que você enviar a cédula no final.`}
+        lede={`Escolha os melhores produtos de ${awards.year} em cada uma das ${total} categorias. Seus votos só serão contabilizados após o envio da cédula de votação.`}
         aside={<GiveawayBanner hasVoted={false} />}
       />
 

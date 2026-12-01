@@ -71,7 +71,7 @@ export function CategoryVoting({
         status={
           selectedOptionId
             ? 'Voto salvo na cédula'
-            : 'Escolha um notebook para continuar'
+            : 'Escolha um produto para continuar'
         }
         statusActive={!!selectedOptionId}
         nextLabel={isLast ? 'Revisar cédula' : 'Próxima categoria'}
