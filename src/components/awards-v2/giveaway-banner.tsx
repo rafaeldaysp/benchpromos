@@ -1,7 +1,7 @@
 import { CheckCircle2, Gift, Mail, Youtube } from 'lucide-react'
 
 // Live ceremony details. Update these each edition.
-const LIVE_WHEN = '11/12 às 19h00'
+export const LIVE_WHEN = '11/12 às 19h00'
 const LIVE_CHANNEL = 'Lucas Ishii'
 
 interface GiveawayBannerProps {
