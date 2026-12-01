@@ -43,7 +43,7 @@ export function LaptopCard({ option, isSelected, onSelect }: LaptopCardProps) {
           className="object-contain p-3 drop-shadow-[0_16px_20px_rgba(0,0,0,0.5)] transition-transform duration-500 ease-out group-hover:scale-[1.03] sm:p-6"
         />
         {option.badge && (
-          <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-background/80 px-2 py-0.5 text-xs font-medium backdrop-blur sm:left-3 sm:top-3 sm:px-2.5 sm:py-1">
+          <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded-xl bg-background/80 px-2 py-0.5 text-xs font-medium leading-tight backdrop-blur sm:left-3 sm:top-3 sm:truncate sm:rounded-full sm:px-2.5 sm:py-1">
             {option.badge}
           </span>
         )}
@@ -66,11 +66,11 @@ export function LaptopCard({ option, isSelected, onSelect }: LaptopCardProps) {
             {option.brand}
           </p>
         )}
-        <h3 className="text-balance font-awards text-2xl font-bold leading-[1.02] sm:text-[1.75rem]">
+        <h3 className="font-awards text-balance text-2xl font-bold leading-[1.02] sm:text-[1.75rem]">
           {optionName(option)}
         </h3>
         {option.subtitle && (
-          <p className="mt-1.5 line-clamp-2 text-pretty text-sm text-muted-foreground sm:mt-2 sm:line-clamp-3">
+          <p className="mt-1.5 text-pretty text-sm text-muted-foreground sm:mt-2">
             {option.subtitle}
           </p>
         )}
