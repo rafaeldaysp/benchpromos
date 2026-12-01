@@ -307,11 +307,10 @@ export function SaleForm({
   }
 
   /**
-   * Builds the share payload from the live form values. The post links to the
-   * raw sale URL; `id`/`slug` are currently unused (kept for switching back to
-   * the site sale page), so passing placeholders yields a payload that
-   * validates identically to the real one — which is what lets us pre-flight
-   * it before the sale exists.
+   * Builds the share payload from the live form values. `id`/`slug` only feed
+   * the sale URL, so passing placeholders yields a payload that validates
+   * identically to the real one — which is what lets us pre-flight it before
+   * the sale exists.
    */
   function buildShareMessage(sale: { id: string; slug: string }) {
     // Read synchronously before the caller runs form.reset().
@@ -327,7 +326,6 @@ export function SaleForm({
       id: sale.id,
       slug: sale.slug,
       title: values.title,
-      url: values.url,
       imageUrl: values.imageUrl,
       price: values.price,
       totalInstallmentPrice: values.totalInstallmentPrice,

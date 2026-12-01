@@ -1,3 +1,4 @@
+import { siteConfig } from '@/config/site'
 import type { TelegramMessageInput } from '@/lib/validations/telegram'
 import { priceCalculator } from '@/utils/price-calculator'
 
@@ -5,8 +6,6 @@ export interface SaleToTelegramInput {
   id: string
   slug: string
   title: string
-  /** The sale's raw retailer/affiliate link, used as the post URL. */
-  url: string
   imageUrl: string
   price: number
   totalInstallmentPrice?: number
@@ -60,10 +59,7 @@ export function saleToTelegramMessage(
     imageUrl: input.imageUrl,
     title: input.title,
     price: effectivePrice,
-    // Posts link straight to the retailer (the sale's raw/affiliate URL). To
-    // link to the site's sale page again, import siteConfig and use:
-    // `${siteConfig.url}/promocao/${input.slug}/${input.id}`
-    url: input.url,
+    url: `${siteConfig.url}/promocao/${input.slug}/${input.id}`,
     coupon: input.couponCode || undefined,
     couponDiscount: undefined,
     applyCouponDiscount: false,
