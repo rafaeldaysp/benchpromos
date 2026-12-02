@@ -69,12 +69,10 @@ export function CategoryVoting({
         onBack={onBack}
         backDisabled={index === 0}
         status={
-          selectedOptionId
-            ? 'Voto salvo na cédula'
-            : 'Escolha um produto para continuar'
+          selectedOptionId ? 'Voto salvo' : 'Escolha um produto para continuar'
         }
         statusActive={!!selectedOptionId}
-        nextLabel={isLast ? 'Revisar cédula' : 'Próxima categoria'}
+        nextLabel={isLast ? 'Revisar votos' : 'Próxima categoria'}
         onNext={onNext}
         nextDisabled={!selectedOptionId}
       />

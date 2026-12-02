@@ -91,8 +91,8 @@ export function GiveawayBanner({ hasVoted }: GiveawayBannerProps) {
           <TabsContent value="how" forceMount className={PANEL}>
             <p className="mb-5 text-pretty text-base text-muted-foreground sm:text-lg">
               {hasVoted
-                ? 'Sua cédula já conta como inscrição. Agora é só acompanhar a live.'
-                : 'Quem envia a cédula concorre automaticamente aos prêmios da live de premiação.'}
+                ? 'Seus votos já contam como inscrição. Agora é só acompanhar a live.'
+                : 'Quem envia os votos concorre automaticamente aos prêmios da live de premiação.'}
             </p>
             <ul className="space-y-4 text-base">
               <Item icon={Youtube}>
@@ -111,7 +111,7 @@ export function GiveawayBanner({ hasVoted }: GiveawayBannerProps) {
           <TabsContent value="rules" forceMount className={PANEL}>
             <ul className="space-y-3 text-[15px] leading-snug">
               <Item icon={Vote}>
-                Exclusiva para quem enviar a cédula do Bench Awards.
+                Exclusiva para quem enviar os votos do Bench Awards.
               </Item>
               <Item icon={Youtube}>
                 Ao vivo em{' '}

@@ -18,22 +18,22 @@ export function VotingClosed({ awards, votes }: VotingClosedProps) {
         lede={`A votação de ${awards.year} terminou. Os vencedores serão revelados ao vivo e publicados aqui logo depois.`}
       />
       <section
-        aria-labelledby="sua-cedula"
+        aria-labelledby="seus-votos"
         className="container pb-20 max-sm:px-4"
       >
         {hasVoted ? (
           <>
             <h2
-              id="sua-cedula"
+              id="seus-votos"
               className="font-awards mb-6 text-3xl font-extrabold"
             >
-              Sua cédula
+              Seus votos
             </h2>
             <BallotList categories={awards.categories} votes={votes} />
           </>
         ) : (
           <div className="max-w-xl border-t border-border pt-8">
-            <h2 id="sua-cedula" className="font-awards text-2xl font-bold">
+            <h2 id="seus-votos" className="font-awards text-2xl font-bold">
               Você não votou nesta edição
             </h2>
             <p className="mt-2 text-muted-foreground">

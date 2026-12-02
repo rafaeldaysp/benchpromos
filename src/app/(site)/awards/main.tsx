@@ -68,7 +68,7 @@ export function BenchAwards({ awards, myVotes, token }: BenchAwardsProps) {
       onCompleted() {
         setIsSubmitted(true)
         setJustSubmitted(true)
-        toast.success('Cédula enviada!')
+        toast.success('Votos enviados!')
         window.scrollTo({ top: 0, behavior: 'smooth' })
         router.refresh()
       },
@@ -119,7 +119,7 @@ export function BenchAwards({ awards, myVotes, token }: BenchAwardsProps) {
       return
     }
     if (votes.length !== total) {
-      toast.error('Vote em todas as categorias antes de enviar a cédula.')
+      toast.error('Vote em todas as categorias antes de enviar seus votos.')
       return
     }
     await submitVotes({
@@ -138,7 +138,7 @@ export function BenchAwards({ awards, myVotes, token }: BenchAwardsProps) {
       <AwardsHero
         year={awards.year}
         status="open"
-        lede={`Escolha os melhores produtos de ${awards.year} em cada uma das ${total} categorias. Seus votos só serão contabilizados após o envio da cédula de votação.`}
+        lede={`Escolha os melhores produtos de ${awards.year} em cada uma das ${total} categorias. Seus votos só serão contabilizados depois que você clicar em “Enviar votos”, no final.`}
         aside={<GiveawayBanner hasVoted={false} />}
       />
 

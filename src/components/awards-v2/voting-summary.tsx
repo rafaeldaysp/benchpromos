@@ -28,20 +28,20 @@ export function VotingSummary({
 
   return (
     <section
-      aria-labelledby="revisao-cedula"
+      aria-labelledby="revisao-votos"
       className={`${BALLOT_STEP} duration-500 animate-in fade-in`}
     >
       <header className="mb-8">
         <h2
-          id="revisao-cedula"
+          id="revisao-votos"
           className="font-awards text-3xl font-extrabold leading-tight md:text-4xl lg:text-5xl"
         >
-          Revise sua cédula
+          Revise seus votos
         </h2>
         <p className="mt-4 max-w-[60ch] text-pretty text-muted-foreground">
           {complete
             ? 'Tudo certo. Confira suas escolhas e envie; dá para trocar qualquer voto antes disso.'
-            : `Falta votar em ${missing} ${missing === 1 ? 'categoria' : 'categorias'}. A cédula só pode ser enviada completa.`}
+            : `Falta votar em ${missing} ${missing === 1 ? 'categoria' : 'categorias'}. Os votos só podem ser enviados com todas as categorias preenchidas.`}
         </p>
       </header>
 
@@ -58,7 +58,7 @@ export function VotingSummary({
         backLabel="Voltar"
         status={`${votes.length} de ${total} votadas`}
         statusActive={complete}
-        nextLabel={isSubmitting ? 'Enviando…' : 'Enviar cédula'}
+        nextLabel={isSubmitting ? 'Enviando…' : 'Enviar votos'}
         nextIcon={
           isSubmitting ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />

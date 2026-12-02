@@ -43,16 +43,16 @@ export function VotingSuccess({
       <AwardsHero
         year={awards.year}
         status="submitted"
-        lede="Sua cédula foi enviada. Os vencedores de cada categoria serão revelados ao vivo, e você já está concorrendo aos prêmios."
+        lede="Seus votos foram enviados. Os vencedores de cada categoria serão revelados ao vivo, e você já está concorrendo aos prêmios."
         aside={<GiveawayBanner hasVoted />}
       />
       <section
-        aria-labelledby="sua-cedula"
+        aria-labelledby="seus-votos"
         className="container pb-20 max-sm:px-4"
       >
         <div className="mb-6 flex items-baseline justify-between gap-4">
-          <h2 id="sua-cedula" className="font-awards text-3xl font-extrabold">
-            Sua cédula
+          <h2 id="seus-votos" className="font-awards text-3xl font-extrabold">
+            Seus votos
           </h2>
           <p className="text-sm tabular-nums text-muted-foreground">
             {votes.length} {votes.length === 1 ? 'voto' : 'votos'}

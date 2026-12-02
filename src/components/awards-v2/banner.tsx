@@ -154,8 +154,8 @@ const COPY: Record<
       `Escolha os melhores produtos de ${year} em ${count} categorias e concorra a prêmios.`,
   },
   submitted: {
-    label: 'Cédula enviada',
-    cta: 'Ver minha cédula',
+    label: 'Votos enviados',
+    cta: 'Ver meus votos',
     lede: () =>
       'Seu voto está registrado e você já está concorrendo aos prêmios.',
   },

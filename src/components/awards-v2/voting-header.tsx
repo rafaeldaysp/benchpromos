@@ -6,7 +6,7 @@ type Status = 'open' | 'submitted' | 'closed' | 'results'
 
 const STATUS_LABEL: Record<Status, string> = {
   open: 'Votação aberta',
-  submitted: 'Cédula enviada',
+  submitted: 'Votos enviados',
   closed: 'Votação encerrada',
   results: 'Resultado final',
 }

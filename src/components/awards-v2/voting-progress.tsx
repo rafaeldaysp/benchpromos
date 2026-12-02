@@ -33,7 +33,7 @@ export function VotingProgress({
         <div className="mb-2 flex items-baseline justify-between text-sm">
           <span className="font-medium">
             {isReview
-              ? 'Revisão da cédula'
+              ? 'Revisão dos votos'
               : `Categoria ${currentStep + 1} de ${total}`}
           </span>
           <span className="tabular-nums text-muted-foreground">
@@ -48,10 +48,10 @@ export function VotingProgress({
         </div>
       </div>
 
-      <nav aria-label="Categorias da cédula" className="hidden lg:block">
+      <nav aria-label="Categorias da votação" className="hidden lg:block">
         <div className="sticky top-[84px] flex max-h-[calc(100vh-108px)] flex-col">
           <div className="mb-4 pr-2">
-            <p className="font-awards text-2xl font-bold">Sua cédula</p>
+            <p className="font-awards text-2xl font-bold">Seus votos</p>
             <p className="mb-3 text-sm tabular-nums text-muted-foreground">
               {voted.size} de {total} categorias votadas
             </p>
