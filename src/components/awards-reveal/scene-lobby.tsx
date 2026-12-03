@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
 import { Check, Play, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -38,7 +37,6 @@ export function SceneLobby({
   onJump: (category: number) => void
   onReset: () => void
 }) {
-  const reduce = useReducedMotion()
   const [confirmReset, setConfirmReset] = useState(false)
   const nominees = awards.categories.reduce(
     (sum, c) => sum + c.options.length,
@@ -52,32 +50,21 @@ export function SceneLobby({
     revealedCount === awards.categories.length && awards.categories.length > 0
 
   return (
-    <div className="grid h-full gap-12 overflow-y-auto px-[6cqw] pb-10 pt-32 lg:grid-cols-[1fr_minmax(22rem,30rem)] lg:overflow-hidden">
-      <div className="flex flex-col justify-center">
-        <motion.h1
-          initial={
-            reduce
-              ? { opacity: 0 }
-              : { opacity: 0, y: 40, filter: 'blur(10px)' }
-          }
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          transition={{ duration: 0.9, ease: [0.2, 0, 0, 1] }}
-          className="font-awards font-black leading-[0.8]"
-        >
-          <span className="block text-[clamp(3rem,7cqw,7rem)] leading-[0.9]">
+    <div className="ceremony-lobby h-full overflow-y-auto px-[6cqw] pb-8 pt-28">
+      <div className="min-w-0">
+        <div aria-hidden className="ceremony-divider mb-6" />
+        <h1 className="ceremony-display">
+          <span className="block text-[clamp(2.75rem,7.2cqw,8rem)] leading-[0.94]">
             Bench Awards
           </span>
-          <span className="mb-[-0.06em] mt-[0.04em] block text-[clamp(7rem,19cqw,19rem)] tabular-nums leading-[0.78]">
+          <span className="ceremony-gold-type mt-1 block text-[clamp(4.5rem,13.5cqw,14rem)] leading-[0.85]">
             {awards.year}
           </span>
-        </motion.h1>
+        </h1>
 
-        <p className="mt-6 max-w-[48ch] text-pretty text-lg text-muted-foreground">
-          {awards.categories.length} categorias, {nominees} indicados e{' '}
-          {votes.toLocaleString('pt-BR')} votos.{' '}
-          {resumeAt !== null && !finished
-            ? `A cerimônia parou na categoria ${resumeAt + 1}.`
-            : 'Os resultados só aparecem quando você revelar cada categoria.'}
+        <p className="mt-7 max-w-[48ch] text-pretty text-base tabular-nums text-muted-foreground">
+          {awards.categories.length} categorias · {nominees} indicados ·{' '}
+          {votes.toLocaleString('pt-BR')} votos
         </p>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -85,7 +72,7 @@ export function SceneLobby({
             size="lg"
             onClick={onStart}
             disabled={awards.categories.length === 0}
-            className="h-12 gap-2 rounded-full px-6 text-base font-semibold transition-transform active:scale-[0.96]"
+            className="ceremony-primary h-12 gap-2 rounded-full px-6 text-sm font-semibold transition-[transform,box-shadow] active:scale-[0.96]"
           >
             <Play className="size-4 fill-current" aria-hidden />
             {finished
@@ -131,7 +118,7 @@ export function SceneLobby({
             ))}
 
           {editions.length > 1 && (
-            <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
               Edição
               <select
                 value={awards.id}
@@ -148,7 +135,7 @@ export function SceneLobby({
           )}
         </div>
 
-        <dl className="mt-12 grid max-w-xl grid-cols-2 gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <dl className="ceremony-shortcuts mt-8 grid max-w-lg gap-x-4 gap-y-2 border-t border-primary/15 pt-5 text-xs text-muted-foreground">
           {SHORTCUTS.map(([key, action]) => (
             <div key={key} className="flex items-center gap-3">
               <dt>
@@ -162,14 +149,9 @@ export function SceneLobby({
         </dl>
       </div>
 
-      <section
-        aria-label="Ordem das categorias"
-        className="flex min-h-0 flex-col"
-      >
-        <p className="mb-3 text-sm text-muted-foreground">
-          Ordem da cerimônia. Clique para ir direto a uma categoria.
-        </p>
-        <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-2">
+      <section className="ceremony-running-order flex min-h-0 flex-col rounded-2xl px-4 py-5 sm:px-5">
+        <h2 className="ceremony-label mb-2 px-2 text-xs">Ordem da cerimônia</h2>
+        <ol className="min-h-0 space-y-1 overflow-y-auto pr-1">
           {awards.categories.map((category, index) => {
             const done = index < revealedCount
             const current = index === resumeAt && !finished
@@ -179,17 +161,17 @@ export function SceneLobby({
                   type="button"
                   onClick={() => onJump(index)}
                   className={cn(
-                    'grid w-full grid-cols-[2.25rem_1.75rem_minmax(0,1fr)_1.25rem] items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'grid min-h-11 w-full grid-cols-[1.75rem_1.25rem_minmax(0,1fr)_1rem] items-center gap-2 rounded-lg p-2 text-left transition-[background-color,transform] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96]',
                     current && 'bg-muted',
                   )}
                 >
-                  <span className="font-awards text-lg font-bold tabular-nums text-muted-foreground">
+                  <span className="text-xs font-semibold tabular-nums text-primary">
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <span aria-hidden>{category.icon || '🏆'}</span>
                   <span
                     className={cn(
-                      'truncate text-sm',
+                      'break-words text-sm',
                       done && 'text-muted-foreground',
                     )}
                   >

@@ -102,10 +102,10 @@ export function SceneLineup({
     <div className="flex h-full flex-col px-[5cqw] pb-4 pt-28">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
         <div>
-          <StageEyebrow category={category} index={index}>
+          <StageEyebrow category={category}>
             Categoria {String(index + 1).padStart(2, '0')}
           </StageEyebrow>
-          <h3 className="font-awards max-w-[20ch] text-balance text-[clamp(2.25rem,4.5cqw,4.5rem)] font-extrabold leading-[0.98]">
+          <h3 className="ceremony-display max-w-[20ch] text-[clamp(2.25rem,4.5cqw,4.5rem)] leading-[0.98]">
             {category.title}
           </h3>
         </div>
@@ -242,7 +242,7 @@ export function SceneLineup({
                 )}
                 <ProductShot
                   option={option}
-                  tone={isPlaced && !isLatest ? 'dim' : 'violet'}
+                  tone={isPlaced && !isLatest ? 'dim' : 'warm'}
                   className="size-full"
                 />
               </div>

@@ -21,7 +21,8 @@ export type RankedOption = RevealOption & {
 /**
  * Where the ceremony is. Per category the flow is:
  * title → nominees (one vignette each) → lineup (runners-up placed one by one)
- * → winner → scoreboard. `finale` closes the show with every winner.
+ * → winner → scoreboard. An interlude previews the next category before its
+ * title. `finale` closes the show with every winner.
  */
 export type RevealStep =
   | { kind: 'lobby' }
@@ -30,6 +31,7 @@ export type RevealStep =
   | { kind: 'lineup'; category: number; placed: number }
   | { kind: 'winner'; category: number }
   | { kind: 'scoreboard'; category: number }
+  | { kind: 'interlude'; category: number }
   | { kind: 'finale' }
 
 export function rankOptions(options: RevealOption[]): RankedOption[] {
@@ -94,8 +96,10 @@ export function next(step: RevealStep, awards: RevealAwards): RevealStep {
       return { kind: 'scoreboard', category: step.category }
     case 'scoreboard':
       return step.category < count - 1
-        ? { kind: 'title', category: step.category + 1 }
+        ? { kind: 'interlude', category: step.category + 1 }
         : { kind: 'finale' }
+    case 'interlude':
+      return { kind: 'title', category: step.category }
     case 'finale':
       return step
   }
@@ -108,8 +112,10 @@ export function previous(step: RevealStep, awards: RevealAwards): RevealStep {
       return step
     case 'title':
       return step.category > 0
-        ? { kind: 'scoreboard', category: step.category - 1 }
+        ? { kind: 'interlude', category: step.category }
         : { kind: 'lobby' }
+    case 'interlude':
+      return { kind: 'scoreboard', category: step.category - 1 }
     case 'nominee':
       return step.nominee > 0
         ? { ...step, nominee: step.nominee - 1 }
@@ -168,6 +174,7 @@ const STEP_KINDS: RevealStep['kind'][] = [
   'lineup',
   'winner',
   'scoreboard',
+  'interlude',
   'finale',
 ]
 
@@ -176,7 +183,11 @@ export function loadStep(awards: RevealAwards): RevealStep {
   try {
     const raw = window.localStorage.getItem(STORAGE_PREFIX + awards.id)
     if (!raw) return { kind: 'lobby' }
-    const step = JSON.parse(raw) as RevealStep
+    const stored = JSON.parse(raw) as RevealStep & { interlude?: boolean }
+    const step: RevealStep =
+      stored?.kind === 'title' && stored.interlude === true
+        ? { kind: 'interlude', category: stored.category }
+        : stored
     if (!step || typeof step !== 'object' || !STEP_KINDS.includes(step.kind))
       return { kind: 'lobby' }
     // Drop progress that no longer fits the data (e.g. a category was removed).
@@ -185,7 +196,14 @@ export function loadStep(awards: RevealAwards): RevealStep {
       const category = awards.categories[step.category]
       if (!category) return { kind: 'lobby' }
       const empty = category.options.length === 0
-      if (empty && step.kind !== 'title' && step.kind !== 'scoreboard')
+      if (step.kind === 'interlude' && step.category === 0)
+        return { kind: 'lobby' }
+      if (
+        empty &&
+        step.kind !== 'title' &&
+        step.kind !== 'scoreboard' &&
+        step.kind !== 'interlude'
+      )
         return { kind: 'lobby' }
       if (
         step.kind === 'nominee' &&
@@ -208,7 +226,15 @@ export function loadStep(awards: RevealAwards): RevealStep {
 
 export function saveStep(awardsId: string, step: RevealStep) {
   try {
-    window.localStorage.setItem(STORAGE_PREFIX + awardsId, JSON.stringify(step))
+    // Older versions can resume an interlude at the upcoming title.
+    const stored =
+      step.kind === 'interlude'
+        ? { kind: 'title', category: step.category, interlude: true }
+        : step
+    window.localStorage.setItem(
+      STORAGE_PREFIX + awardsId,
+      JSON.stringify(stored),
+    )
   } catch {
     // storage full or disabled: the ceremony still runs, it just won't resume
   }

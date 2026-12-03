@@ -40,7 +40,7 @@ export default function AwardsDashboardPage() {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="awards-amethyst fixed inset-0 z-50 outline-none"
+            className="awards-ceremony fixed inset-0 z-50 outline-none"
           >
             <DialogPrimitive.Title className="sr-only">
               Revelação do Bench Awards

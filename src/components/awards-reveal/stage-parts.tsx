@@ -2,36 +2,30 @@
 
 import { useRef, useState } from 'react'
 import Image from 'next/image'
-import { categoryHue } from '@/components/awards-v2/hues'
 import { cn } from '@/lib/utils'
 import Logo from '@/assets/logo-benchpromos.svg'
 import type { RevealCategory, RevealOption } from './reveal-model'
 
 const STAGE_IMAGE_SIZES = '(max-width: 768px) 90vw, 50vw'
 
-/** Broadcast bug (top-left) plus the oversized outlined year behind everything. */
+/** Edition mark in the corner of each broadcast scene. */
 export function Watermark({ year }: { year: number }) {
   return (
-    <>
-      <div
-        aria-hidden
-        className="font-awards pointer-events-none absolute bottom-[-0.18em] right-[-0.04em] select-none text-[34cqw] font-black leading-none text-transparent"
-        style={{ WebkitTextStroke: '2px hsl(var(--foreground) / 0.045)' }}
-      >
-        {year}
+    <div className="ceremony-brand pointer-events-none absolute z-20 flex select-none items-center gap-2.5">
+      <Image
+        src={Logo}
+        alt=""
+        width={36}
+        height={36}
+        className="size-9 rounded-full"
+      />
+      <div className="leading-none">
+        <p className="ceremony-label text-[0.625rem]">Bench Promos</p>
+        <p className="mt-1.5 text-sm font-semibold tracking-wide">
+          Awards {year}
+        </p>
       </div>
-      <div className="pointer-events-none absolute left-6 top-6 z-20 flex select-none items-center gap-3 md:left-10 md:top-8">
-        <Image src={Logo} alt="" width={40} height={40} className="size-10" />
-        <div className="leading-none">
-          <p className="text-[11px] font-medium text-muted-foreground">
-            Bench Promos
-          </p>
-          <p className="font-awards text-xl font-extrabold tracking-wide">
-            Awards {year}
-          </p>
-        </div>
-      </div>
-    </>
+    </div>
   )
 }
 
@@ -44,23 +38,23 @@ export function CategoryCounter({
   total: number
 }) {
   return (
-    <div className="pointer-events-none absolute right-6 top-6 z-20 flex select-none flex-col items-end gap-2 md:right-10 md:top-8">
-      <p className="font-awards text-xl font-bold tabular-nums leading-none">
-        <span className="text-muted-foreground">Categoria</span>{' '}
+    <div className="ceremony-counter pointer-events-none absolute z-20 flex select-none flex-col items-end gap-2">
+      <p className="whitespace-nowrap text-sm font-semibold tabular-nums leading-none">
+        <span className="ceremony-label mr-1.5 text-[0.625rem]">Categoria</span>
         {String(index + 1).padStart(2, '0')}
         <span className="text-muted-foreground"> / {total}</span>
       </p>
-      <div className="flex gap-1">
+      <div className="flex w-full max-w-32 gap-0.5" aria-hidden>
         {Array.from({ length: total }, (_, i) => (
           <span
             key={i}
             className={cn(
-              'h-1 rounded-full',
+              'h-0.5 min-w-0 rounded-full',
               i < index
-                ? 'w-2.5 bg-foreground/50'
+                ? 'flex-1 bg-primary/45'
                 : i === index
-                  ? 'w-6 bg-foreground'
-                  : 'w-2.5 bg-foreground/15',
+                  ? 'flex-[2] bg-primary'
+                  : 'flex-1 bg-foreground/15',
             )}
           />
         ))}
@@ -71,17 +65,17 @@ export function CategoryCounter({
 
 /**
  * Nominee photos are transparent cutouts, many of them black laptops, so they get
- * a light source behind them instead of a box: a violet spot (yellow for the winner)
+ * a light source behind them instead of a box: a warm spot (gold for the winner)
  * and a soft floor shadow.
  */
 export function ProductShot({
   option,
-  tone = 'violet',
+  tone = 'warm',
   priority,
   className,
 }: {
   option: RevealOption
-  tone?: 'violet' | 'winner' | 'dim'
+  tone?: 'warm' | 'winner' | 'dim'
   priority?: boolean
   className?: string
 }) {
@@ -137,7 +131,7 @@ export function PrefetchShots({ options }: { options: RevealOption[] }) {
 /** Lower-third strip naming the category on nominee and winner scenes. */
 export function LowerThird({ category }: { category: RevealCategory }) {
   return (
-    <div className="flex w-fit items-center gap-3 rounded-full bg-card/80 py-2 pl-2 pr-5 shadow-[var(--awards-shadow)] backdrop-blur">
+    <div className="flex w-fit items-center gap-3 rounded-full bg-card/80 py-2 pl-2 pr-5 shadow-[var(--awards-shadow)] ring-1 ring-primary/15 backdrop-blur">
       <span className="flex size-9 items-center justify-center rounded-full bg-muted text-lg">
         {category.icon || '🏆'}
       </span>
@@ -164,24 +158,20 @@ export function formatVotes(value: number) {
  */
 export function StageEyebrow({
   category,
-  index,
   children,
 }: {
   category: RevealCategory
-  index: number
   children: React.ReactNode
 }) {
   return (
-    <div className="mb-3 flex items-center gap-3" style={categoryHue(index)}>
+    <div className="mb-3 flex items-center gap-3">
       <span
         aria-hidden
-        className="flex size-11 items-center justify-center rounded-xl bg-[hsl(var(--cat)/0.16)] text-2xl ring-1 ring-inset ring-[hsl(var(--cat)/0.45)]"
+        className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-2xl ring-1 ring-inset ring-primary/25"
       >
         {category.icon || '🏆'}
       </span>
-      <span className="font-awards text-2xl font-bold tabular-nums text-[hsl(var(--cat))]">
-        {children}
-      </span>
+      <span className="ceremony-label text-xs tabular-nums">{children}</span>
     </div>
   )
 }

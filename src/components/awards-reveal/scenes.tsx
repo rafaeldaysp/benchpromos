@@ -6,7 +6,7 @@ import { motion, useIsPresent, useReducedMotion } from 'framer-motion'
 import { Trophy } from 'lucide-react'
 import type { RankedOption, RevealAwards, RevealCategory } from './reveal-model'
 import { rankOptions } from './reveal-model'
-import { categoryHue, placeColor } from '@/components/awards-v2/hues'
+import { placeColor } from '@/components/awards-v2/hues'
 import {
   LowerThird,
   StageEyebrow,
@@ -44,51 +44,56 @@ export function SceneTitle({
   index: number
 }) {
   const enter = useEntrance()
-  const words = category.title.trim().split(/\s+/)
 
   return (
-    <div
-      className="flex h-full flex-col justify-center px-[8cqw]"
-      style={categoryHue(index)}
-    >
-      <motion.span
-        {...enter(0.35, 0)}
-        className="mb-6 block text-[clamp(3rem,6cqw,5.5rem)] leading-none"
-        aria-hidden
-      >
-        {category.icon || '🏆'}
-      </motion.span>
-      <motion.p
+    <div className="ceremony-title-scene flex h-full flex-col items-center justify-center overflow-y-auto px-[8cqw] text-center">
+      <motion.div {...enter(0.35, 0)}>
+        <StageEyebrow category={category}>
+          Categoria {String(index + 1).padStart(2, '0')}
+        </StageEyebrow>
+      </motion.div>
+      <motion.h2
         {...enter(0.45)}
-        className="font-awards mb-3 text-3xl font-bold tabular-nums text-[hsl(var(--cat))]"
+        className="ceremony-display ceremony-title-name max-w-[19ch] break-words text-[clamp(2.5rem,7.5cqw,8rem)] leading-[1.02]"
       >
-        Categoria {String(index + 1).padStart(2, '0')}
-      </motion.p>
-      <h2 className="font-awards max-w-[14ch] text-balance text-[clamp(3rem,7cqw,8rem)] font-extrabold leading-[0.95]">
-        {words.map((word, i) => (
-          <motion.span
-            key={`${word}-${i}`}
-            {...enter(0.55 + i * 0.07, 48)}
-            className="mr-[0.22em] inline-block"
-          >
-            {word}
-          </motion.span>
-        ))}
-      </h2>
+        {category.title}
+      </motion.h2>
       {category.description && (
         <motion.p
-          {...enter(0.7 + words.length * 0.07)}
+          {...enter(0.55)}
           className="mt-6 max-w-[52ch] text-pretty text-lg text-muted-foreground md:text-xl"
         >
           {category.description}
         </motion.p>
       )}
       <motion.p
-        {...enter(0.8 + words.length * 0.07)}
-        className="mt-8 text-lg font-medium"
+        {...enter(0.65)}
+        className="ceremony-label mt-8 text-xs tabular-nums"
       >
-        {category.options.length} indicados
+        {category.options.length}{' '}
+        {category.options.length === 1 ? 'indicado' : 'indicados'}
       </motion.p>
+    </div>
+  )
+}
+
+export function SceneInterlude() {
+  const enter = useEntrance()
+
+  return (
+    <div className="ceremony-interlude relative grid size-full place-items-center overflow-y-auto px-[7cqw]">
+      <div className="relative my-auto flex w-full min-w-0 flex-col items-center text-center">
+        <motion.h2
+          {...enter(0.14, 24)}
+          className="ceremony-display ceremony-interlude-title"
+        >
+          <span className="ceremony-interlude-prefix block">Próxima</span>{' '}
+          <span className="ceremony-interlude-main ceremony-gold-type block">
+            categoria
+          </span>
+        </motion.h2>
+        <div aria-hidden className="ceremony-interlude-rule" />
+      </div>
     </div>
   )
 }
@@ -155,8 +160,8 @@ export function SceneNominee({
   const barRef = useAutoAdvance({ duration, paused, onDone })
 
   return (
-    <div className="grid h-full grid-rows-[1fr_auto] gap-6 px-[6cqw] pb-4 pt-28">
-      <div className="grid min-h-0 items-center gap-10 md:grid-cols-[1.15fr_1fr]">
+    <div className="ceremony-feature grid h-full gap-6 px-[6cqw] pb-4 pt-28">
+      <div className="ceremony-feature-layout grid items-center">
         <motion.div
           initial={
             reduce
@@ -165,7 +170,7 @@ export function SceneNominee({
           }
           animate={{ opacity: 1, x: 0, scale: 1, filter: 'blur(0px)' }}
           transition={{ duration: 0.9, ease: EASE_OUT }}
-          className="relative h-full max-h-[62cqh] min-h-[240px]"
+          className="ceremony-feature-shot relative"
         >
           <ProductShot option={option} priority className="size-full" />
         </motion.div>
@@ -197,14 +202,14 @@ export function SceneNominee({
           {option.brand && (
             <motion.p
               {...enter(0.35)}
-              className="mb-2 text-xl font-medium text-violet-soft"
+              className="mb-2 text-xl font-medium text-primary"
             >
               {option.brand}
             </motion.p>
           )}
           <motion.h3
             {...enter(0.45, 36)}
-            className="font-awards text-balance text-[clamp(2.75rem,5.5cqw,6.5rem)] font-extrabold leading-[0.96]"
+            className="ceremony-display break-words text-[clamp(2.5rem,5.8cqw,6.5rem)] leading-[0.96]"
           >
             {optionName(option)}
           </motion.h3>
@@ -219,7 +224,7 @@ export function SceneNominee({
           {option.badge && (
             <motion.span
               {...enter(0.7)}
-              className="mt-6 inline-flex rounded-full bg-secondary/20 px-3 py-1 text-sm font-medium text-violet-soft"
+              className="mt-6 inline-flex rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary"
             >
               {option.badge}
             </motion.span>
@@ -278,14 +283,14 @@ export function SceneWinner({ category }: { category: RevealCategory }) {
   const total = ranked.reduce((sum, o) => sum + o.votes, 0)
 
   return (
-    <div className="grid h-full grid-rows-[1fr_auto] gap-6 px-[6cqw] pb-4 pt-28">
-      <div className="grid min-h-0 items-center gap-10 md:grid-cols-[1fr_1.15fr]">
-        <div className="order-2 min-w-0 md:order-1">
+    <div className="ceremony-feature ceremony-feature-winner grid h-full gap-6 px-[6cqw] pb-4 pt-28">
+      <div className="ceremony-feature-layout grid items-center">
+        <div className="min-w-0">
           <motion.p
             {...enter(0.2)}
-            className="font-awards mb-5 inline-flex items-center gap-2 text-3xl font-extrabold text-primary"
+            className="ceremony-label mb-5 inline-flex items-center gap-3 text-sm"
           >
-            <Trophy className="size-7" aria-hidden />
+            <Trophy className="size-6" strokeWidth={1.5} aria-hidden />
             Vencedor
           </motion.p>
           {winner.brand && (
@@ -298,12 +303,15 @@ export function SceneWinner({ category }: { category: RevealCategory }) {
           )}
           <motion.h3
             {...enter(0.45, 40)}
-            className="font-awards text-balance text-[clamp(3rem,6cqw,7rem)] font-extrabold leading-[0.95]"
+            className="ceremony-display break-words text-[clamp(2.75rem,6.4cqw,7.5rem)] leading-[0.95]"
           >
             {optionName(winner)}
           </motion.h3>
-          <motion.div {...enter(0.7)} className="mt-12 flex items-end gap-6">
-            <p className="font-awards text-[clamp(4rem,8cqw,8.5rem)] font-black leading-[0.8] text-primary">
+          <motion.div
+            {...enter(0.7)}
+            className="mt-[clamp(1rem,5cqh,3rem)] flex flex-wrap items-end gap-x-6 gap-y-1"
+          >
+            <p className="ceremony-display ceremony-gold-type text-[clamp(3.5rem,8cqw,8.5rem)] leading-[0.9]">
               <CountUp value={winner.percentage} delay={0.8} />
             </p>
             <p className="pb-2 text-lg text-muted-foreground">
@@ -315,7 +323,7 @@ export function SceneWinner({ category }: { category: RevealCategory }) {
           {tiedWith.length > 0 && (
             <motion.p
               {...enter(0.9)}
-              className="mt-5 text-lg font-medium text-violet-soft"
+              className="mt-5 text-lg font-medium text-primary"
             >
               Empate técnico com {tiedWith.map(optionName).join(' e ')}
             </motion.p>
@@ -330,7 +338,7 @@ export function SceneWinner({ category }: { category: RevealCategory }) {
           }
           animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
           transition={{ duration: 1.1, ease: EASE_OUT }}
-          className="relative order-1 h-full max-h-[64cqh] min-h-[240px] md:order-2"
+          className="ceremony-feature-shot relative"
         >
           <ProductShot
             option={winner}
@@ -420,15 +428,15 @@ export function SceneScoreboard({
   const total = ranked.reduce((sum, o) => sum + o.votes, 0)
 
   return (
-    <div className="mx-auto flex size-full max-w-6xl flex-col justify-center px-[6cqw] pb-4 pt-28">
-      <motion.div {...enter(0)}>
-        <StageEyebrow category={category} index={index}>
+    <div className="mx-auto flex size-full max-w-6xl flex-col overflow-y-auto px-[6cqw] pb-4 pt-28">
+      <motion.div {...enter(0)} className="mt-auto">
+        <StageEyebrow category={category}>
           Resultado da categoria {String(index + 1).padStart(2, '0')}
         </StageEyebrow>
       </motion.div>
       <motion.h3
         {...enter(0.08)}
-        className="font-awards mb-10 text-balance text-[clamp(2.5rem,5cqw,5rem)] font-extrabold leading-[0.96]"
+        className="ceremony-display mb-8 text-[clamp(2.25rem,5cqw,5rem)] leading-[0.96]"
       >
         {category.title}
       </motion.h3>
@@ -439,7 +447,7 @@ export function SceneScoreboard({
       </ol>
       <motion.p
         {...enter(0.4 + ranked.length * 0.12)}
-        className="mt-10 text-muted-foreground"
+        className="mb-auto mt-8 text-muted-foreground"
       >
         {total.toLocaleString('pt-BR')} votos na categoria
       </motion.p>
@@ -457,7 +465,7 @@ export function SceneFinale({ awards }: { awards: RevealAwards }) {
     <div className="flex h-full flex-col overflow-y-auto px-[5cqw] pb-8 pt-28">
       <motion.h2
         {...enter(0)}
-        className="font-awards mb-2 text-[clamp(3rem,6cqw,6rem)] font-extrabold leading-[0.96]"
+        className="ceremony-display mb-2 text-[clamp(2.5rem,6cqw,6rem)] leading-[0.96]"
       >
         Os campeões de {awards.year}
       </motion.h2>

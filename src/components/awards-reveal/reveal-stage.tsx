@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import {
   ChevronLeft,
@@ -34,6 +34,7 @@ import { SceneLineup, type Suspense } from './scene-lineup'
 import { SceneLobby } from './scene-lobby'
 import {
   SceneFinale,
+  SceneInterlude,
   SceneNominee,
   SceneScoreboard,
   SceneTitle,
@@ -46,6 +47,7 @@ import {
   PrefetchShots,
   Watermark,
 } from './stage-parts'
+import './reveal-gold.css'
 
 const NOMINEE_MS = 5000
 const PLACEMENT_SUSPENSE_MS = 2600
@@ -74,7 +76,7 @@ function writeSetting(key: string, value: string) {
   }
 }
 
-const CONFETTI_COLORS = ['#FFE500', '#7B3FE4', '#9B6BF2', '#F5F2F9']
+const CONFETTI_COLORS = ['#F8D898', '#D6A255', '#AE7743', '#FFF2D5']
 
 export function RevealStage({
   allAwards,
@@ -151,6 +153,8 @@ function primaryLabel(
       return step.category < awards.categories.length - 1
         ? 'Próxima categoria'
         : 'Encerrar com os campeões'
+    case 'interlude':
+      return 'Apresentar categoria'
     case 'finale':
       return 'Voltar ao início'
   }
@@ -179,6 +183,7 @@ function Ceremony({
   onSelectEdition: (id: string) => void
   onExit: () => void
 }) {
+  const reduce = useReducedMotion()
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const confettiRef = useRef<confetti.CreateTypes | null>(null)
@@ -248,31 +253,34 @@ function Ceremony({
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
-  const celebrate = useCallback((big: boolean) => {
-    const fire = confettiRef.current
-    if (!fire) return
-    const end = Date.now() + (big ? 2600 : 1400)
-    const frame = () => {
-      fire({
-        particleCount: 5,
-        angle: 60,
-        spread: 60,
-        origin: { x: 0, y: 0.75 },
-        colors: CONFETTI_COLORS,
-        disableForReducedMotion: true,
-      })
-      fire({
-        particleCount: 5,
-        angle: 120,
-        spread: 60,
-        origin: { x: 1, y: 0.75 },
-        colors: CONFETTI_COLORS,
-        disableForReducedMotion: true,
-      })
-      if (Date.now() < end) requestAnimationFrame(frame)
-    }
-    frame()
-  }, [])
+  const celebrate = useCallback(
+    (big: boolean) => {
+      const fire = confettiRef.current
+      if (!fire || reduce) return
+      const end = Date.now() + (big ? 2600 : 1400)
+      const frame = () => {
+        fire({
+          particleCount: 3,
+          angle: 60,
+          spread: 60,
+          origin: { x: 0, y: 0.83 },
+          colors: CONFETTI_COLORS,
+          disableForReducedMotion: true,
+        })
+        fire({
+          particleCount: 3,
+          angle: 120,
+          spread: 60,
+          origin: { x: 1, y: 0.83 },
+          colors: CONFETTI_COLORS,
+          disableForReducedMotion: true,
+        })
+        if (Date.now() < end) requestAnimationFrame(frame)
+      }
+      frame()
+    },
+    [reduce],
+  )
 
   const go = useCallback(
     (target: RevealStep, how: 'forward' | 'back' | 'jump') => {
@@ -437,38 +445,41 @@ function Ceremony({
       ref={rootRef}
       onPointerMove={wake}
       className={cn(
-        'awards-amethyst relative flex size-full overflow-hidden bg-stage',
+        'awards-ceremony relative flex size-full overflow-hidden',
         idle && step.kind !== 'lobby' && 'cursor-none',
       )}
     >
-      {/* Stage light: violet from above; the winner gets the only yellow light of the show. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_50%_-8%,hsl(var(--secondary)/0.32),transparent_70%)]"
-      />
-      <div
-        aria-hidden
-        className={cn(
-          'pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_70%_55%,hsl(var(--primary)/0.14),transparent_70%)] transition-opacity duration-1000',
-          winnerLight ? 'opacity-100' : 'opacity-0',
-        )}
-      />
       {/* The stage: every scene sizes against this box (container units), so
           it shrinks cleanly when the camera lane takes the right side. */}
-      <div className="relative h-full min-w-0 flex-1 [container-type:size]">
+      <div
+        className="ceremony-stage relative h-full min-w-0 flex-1 [container-type:size]"
+        data-scene={step.kind}
+      >
+        <div aria-hidden className="ceremony-backdrop" />
+        <div
+          aria-hidden
+          className={cn(
+            'ceremony-winner-light',
+            winnerLight && 'ceremony-winner-light-active',
+          )}
+        />
         <Watermark year={awards.year} />
-        {inCategory && 'category' in step && (
+        {inCategory && 'category' in step && step.kind !== 'interlude' && (
           <CategoryCounter index={step.category} total={categoryCount} />
         )}
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={sceneKey(step)}
-            className="absolute inset-0 z-10 pb-20"
+            className="ceremony-scene absolute inset-0 z-10"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, y: -8, transition: { duration: 0.25 } }}
-            transition={{ duration: 0.3 }}
+            exit={{
+              opacity: 0,
+              y: reduce ? 0 : -8,
+              transition: { duration: reduce ? 0.15 : 0.25 },
+            }}
+            transition={{ duration: reduce ? 0.15 : 0.3 }}
           >
             {step.kind === 'lobby' && (
               <SceneLobby
@@ -511,6 +522,7 @@ function Ceremony({
             {step.kind === 'scoreboard' && inCategory && (
               <SceneScoreboard category={inCategory} index={step.category} />
             )}
+            {step.kind === 'interlude' && <SceneInterlude />}
             {step.kind === 'finale' && <SceneFinale awards={awards} />}
           </motion.div>
         </AnimatePresence>
@@ -632,12 +644,14 @@ function ControlBar({
   return (
     <div
       className={cn(
-        'absolute inset-x-0 bottom-5 z-40 flex justify-center px-4 transition-[opacity,transform] duration-300',
+        'ceremony-controls absolute inset-x-0 z-40 flex justify-center px-3 transition-[opacity,transform] duration-300',
         hidden && 'pointer-events-none translate-y-4 opacity-0',
-        !hidden && faded && 'opacity-20 hover:opacity-100',
+        !hidden &&
+          faded &&
+          'opacity-20 focus-within:opacity-100 hover:opacity-100',
       )}
     >
-      <div className="flex items-center gap-1 rounded-full bg-card/90 p-1.5 shadow-[var(--awards-shadow)] ring-1 ring-foreground/10 backdrop-blur">
+      <div className="ceremony-control-panel flex items-center gap-1 rounded-full bg-card/90 p-1.5 shadow-[var(--awards-shadow)] ring-1 ring-primary/20 backdrop-blur">
         {!inLobby && (
           <>
             <ControlButton
@@ -662,7 +676,7 @@ function ControlBar({
               disabled={busy}
               onMouseDown={(e) => e.preventDefault()}
               title={`${label} (Espaço)`}
-              className="mx-1 h-10 min-w-48 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-[transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card active:scale-[0.96] disabled:opacity-70"
+              className="ceremony-primary mx-1 min-h-10 rounded-full px-5 text-sm font-semibold text-primary-foreground transition-[transform,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card active:scale-[0.96] disabled:opacity-70"
             >
               {label}
             </button>
