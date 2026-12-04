@@ -53,7 +53,7 @@ export function SectionNav() {
   }, [active])
 
   return (
-    <div className="sticky top-[60px] z-30 border-y border-white/10 bg-[#0f0b16]/95 backdrop-blur-sm">
+    <div className="sticky top-[106px] z-20 border-y border-white/10 bg-[#0f0b16]/95 backdrop-blur-sm sm:top-[114px]">
       <div className="container max-sm:px-4">
         <nav
           ref={nav}

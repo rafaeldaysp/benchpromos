@@ -28,6 +28,8 @@ export const env = createEnv({
     WHATSAPP_CHAT_IDS: z.string().min(1).optional(),
     // Chats for posts made from the sale page (mirrors TELEGRAM_TECH_CHAT_ID).
     WHATSAPP_TECH_CHAT_IDS: z.string().min(1).optional(),
+    // Optional override for Bench Labs API origin (defaults to NEXT_PUBLIC_API_URL origin).
+    BENCH_LABS_API_URL: z.string().url().optional(),
   },
   /*
    * Environment variables available on the client (and server).
@@ -69,6 +71,7 @@ export const env = createEnv({
     EVOLUTION_GO_INSTANCE_TOKEN: process.env.EVOLUTION_GO_INSTANCE_TOKEN,
     WHATSAPP_CHAT_IDS: process.env.WHATSAPP_CHAT_IDS,
     WHATSAPP_TECH_CHAT_IDS: process.env.WHATSAPP_TECH_CHAT_IDS,
+    BENCH_LABS_API_URL: process.env.BENCH_LABS_API_URL,
     NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT:
       process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT,
   },
