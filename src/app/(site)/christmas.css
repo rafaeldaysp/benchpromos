@@ -1,0 +1,219 @@
+.christmas-lights {
+  position: absolute;
+  inset: 1px 0 auto;
+  display: flex;
+  height: 1.25rem;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-wire {
+  position: relative;
+  display: flex;
+  flex: 0 0 clamp(6.5rem, 8.35vw, 11rem);
+  justify-content: space-evenly;
+}
+
+.christmas-wire::before {
+  position: absolute;
+  inset: -0.5rem 0 auto;
+  height: 0.875rem;
+  border-bottom: 1px solid hsl(var(--primary) / 0.42);
+  border-radius: 50%;
+  content: '';
+}
+
+.christmas-wire > span {
+  --bulb: #ff687f;
+
+  width: 0.3125rem;
+  height: 0.4375rem;
+  margin-top: 0.375rem;
+  border-radius: 40% 40% 55% 55%;
+  background: radial-gradient(ellipse at 36% 28%, #fff7e6, var(--bulb) 72%);
+  box-shadow: 0 0 0.4rem var(--bulb);
+}
+
+.christmas-wire > span:nth-child(2) {
+  --bulb: #ffd269;
+}
+
+.christmas-wire > span:nth-child(3) {
+  --bulb: #65e0a5;
+}
+
+.christmas-wire > span:nth-child(4) {
+  --bulb: #79b7ff;
+}
+
+.christmas-wire > span:is(:first-child, :last-child) {
+  margin-top: 0.25rem;
+  transform: rotate(-11deg);
+}
+
+.christmas-wire > span:last-child {
+  transform: rotate(11deg);
+}
+
+.christmas-effects {
+  position: fixed;
+  inset: 3.75rem 0 auto;
+  height: min(46rem, 94svh);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-snow {
+  --snow-flake: hsl(var(--primary) / 0.36);
+  --snow-star: hsl(var(--primary) / 0.56);
+
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(#000 33%, transparent);
+}
+
+.dark .christmas-snow {
+  --snow-flake: hsl(var(--foreground) / 0.72);
+  --snow-star: #e4d9ffc7;
+}
+
+.christmas-flurries {
+  --snow-period: 12rem;
+  position: absolute;
+  inset: calc(-1 * var(--snow-period)) 0 0;
+  background-image:
+    radial-gradient(circle, var(--snow-flake) 1px, transparent 1.65px),
+    radial-gradient(circle, var(--snow-flake) 1.6px, transparent 2.6px),
+    radial-gradient(circle, var(--snow-flake) 0.85px, transparent 1.4px);
+  background-position:
+    1rem 2.6rem,
+    5.6rem 1rem,
+    0 0;
+  background-size:
+    12.3rem var(--snow-period),
+    17.8rem var(--snow-period),
+    14.1rem var(--snow-period);
+  animation: christmas-snowfall 10s linear infinite;
+}
+
+.christmas-flurries-near {
+  --snow-period: 15rem;
+  background-position:
+    5rem 0,
+    0 3rem,
+    9rem 4rem;
+  background-size:
+    15.4rem var(--snow-period),
+    24.7rem var(--snow-period),
+    20.9rem var(--snow-period);
+  opacity: 0.76;
+  animation-duration: 6.5s;
+}
+
+@keyframes christmas-snowfall {
+  to {
+    transform: translateY(var(--snow-period));
+  }
+}
+
+.christmas-star {
+  position: absolute;
+  inset: var(--star-y) auto auto var(--star-x);
+  width: 0.625rem;
+  aspect-ratio: 1;
+  background: var(--snow-star);
+  clip-path: polygon(
+    50% 0,
+    61% 38%,
+    100% 50%,
+    61% 62%,
+    50% 100%,
+    39% 62%,
+    0 50%,
+    39% 38%
+  );
+  animation: christmas-twinkle 3.6s ease-in-out infinite alternate;
+}
+
+.christmas-star:nth-of-type(3) {
+  --star-x: 12%;
+  --star-y: 1.75rem;
+}
+
+.christmas-star:nth-of-type(4) {
+  --star-x: 77%;
+  --star-y: 1.25rem;
+  animation-delay: -2.1s;
+}
+
+.christmas-star:nth-of-type(5) {
+  --star-x: 96%;
+  --star-y: 21%;
+  width: 0.5rem;
+  animation-delay: -0.9s;
+}
+
+.christmas-star:nth-of-type(6) {
+  --star-x: 5%;
+  --star-y: 49%;
+  width: 0.5rem;
+  animation-delay: -3s;
+}
+
+@keyframes christmas-twinkle {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.christmas-sleigh {
+  position: absolute;
+  top: clamp(2.75rem, 8svh, 5.5rem);
+  left: 0;
+  width: clamp(8.5rem, 18vw, 15rem);
+  aspect-ratio: 3;
+  background: url('/seasonal/santa-sleigh.webp') center / contain no-repeat;
+  filter: drop-shadow(0 2px 6px #0008);
+  animation: christmas-flyby 24s linear 700ms infinite both;
+}
+
+@keyframes christmas-flyby {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  12% {
+    transform: translate3d(calc(34vw - 68%), -0.75rem, 0);
+  }
+  25% {
+    transform: translate3d(calc(73vw - 22%), -1.8rem, 0);
+  }
+  35%,
+  100% {
+    transform: translate3d(calc(100vw + 15%), -2.65rem, 0);
+  }
+}
+
+.christmas-effects[data-paused]
+  :is(.christmas-flurries, .christmas-star, .christmas-sleigh) {
+  animation-play-state: paused;
+}
+
+.christmas-effects[data-paused] .christmas-sleigh {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-motion-toggle,
+  .christmas-sleigh {
+    display: none;
+  }
+
+  .christmas-flurries,
+  .christmas-star {
+    animation: none;
+  }
+}
