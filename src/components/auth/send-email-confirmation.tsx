@@ -13,9 +13,17 @@ interface ResendEmailProps {
   email: string
   redirectUrl: string
   tokenType: 'EMAIL_CONFIRMATION' | 'RESET_PASSWORD'
+  // The signed-in user's API token: the API sends a confirmation to its own
+  // account's email without a CAPTCHA.
+  authToken?: string
 }
 
-export function SendEmail({ email, redirectUrl, tokenType }: ResendEmailProps) {
+export function SendEmail({
+  email,
+  redirectUrl,
+  tokenType,
+  authToken,
+}: ResendEmailProps) {
   const {
     data,
     refetch,
@@ -29,6 +37,9 @@ export function SendEmail({ email, redirectUrl, tokenType }: ResendEmailProps) {
         redirectUrl,
         tokenType,
       },
+    },
+    context: {
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
     },
     fetchPolicy: 'cache-and-network',
     refetchWritePolicy: 'overwrite',

@@ -42,6 +42,10 @@ export const env = createEnv({
     NEXT_PUBLIC_GTAG: z.string().min(1),
     NEXT_PUBLIC_GTM: z.string().min(1),
     NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT: z.string().min(1),
+    // Cloudflare Turnstile site key for sign-up and password reset. Pairs with
+    // TURNSTILE_SECRET_KEY on the API. Test key that always passes:
+    // 1x00000000000000000000AA
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
   },
   /*
    * Due to how Next.js bundles environment variables on Edge and Client,
@@ -74,5 +78,6 @@ export const env = createEnv({
     BENCH_LABS_API_URL: process.env.BENCH_LABS_API_URL,
     NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT:
       process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT,
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
   },
 })

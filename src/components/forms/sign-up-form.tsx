@@ -16,13 +16,17 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { useCaptcha } from '@/components/auth/turnstile'
 import { Input } from '@/components/ui/input'
 import { authSchema } from '@/lib/validations/auth'
 import { signIn } from 'next-auth/react'
 
 const CREATE_USER = gql`
-  mutation CreateUserWithCredentials($input: AddUserInput!) {
-    createUserWithCredentials(input: $input) {
+  mutation CreateUserWithCredentials(
+    $input: AddUserInput!
+    $captchaToken: String
+  ) {
+    createUserWithCredentials(input: $input, captchaToken: $captchaToken) {
       id
     }
   }
@@ -40,9 +44,12 @@ export function SignUpForm() {
     },
   })
 
+  const captcha = useCaptcha()
+
   const [createUser, { loading: isLoading }] = useMutation(CREATE_USER, {
     onError(error, _clientOptions) {
       toast.error(error.message)
+      captcha.reset()
     },
     async onCompleted(data, clientOptions) {
       const credentials = clientOptions?.variables?.input as Inputs
@@ -61,6 +68,7 @@ export function SignUpForm() {
         input: {
           ...data,
         },
+        captchaToken: captcha.token,
       },
     })
   }
@@ -110,7 +118,8 @@ export function SignUpForm() {
             </FormItem>
           )}
         />
-        <Button disabled={isLoading}>
+        {captcha.widget}
+        <Button disabled={isLoading || !captcha.isReady}>
           {isLoading && (
             <Icons.Spinner
               className="mr-2 size-4 animate-spin"

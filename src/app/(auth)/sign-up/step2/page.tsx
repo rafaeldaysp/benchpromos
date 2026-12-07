@@ -1,7 +1,7 @@
 import { gql } from '@apollo/client'
 import { type Session } from 'next-auth'
 
-import { getCurrentUser } from '@/app/_actions/user'
+import { getCurrentUser, getCurrentUserToken } from '@/app/_actions/user'
 import { SendEmail } from '@/components/auth/send-email-confirmation'
 import { Icons } from '@/components/icons'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -34,6 +34,7 @@ export default async function SignUpStep2Page({
   searchParams,
 }: SignUpStep2PageProps) {
   const user = await getCurrentUser()
+  const authToken = await getCurrentUserToken()
   const { token } = searchParams
 
   const { data } = await getClient().mutate<{
@@ -100,6 +101,7 @@ export default async function SignUpStep2Page({
             email={user.email}
             tokenType="EMAIL_CONFIRMATION"
             redirectUrl={`${env.NEXT_PUBLIC_APP_URL}/sign-up/step2`}
+            authToken={authToken}
           />
         </CardFooter>
       )}

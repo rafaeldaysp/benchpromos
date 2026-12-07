@@ -18,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { useCaptcha } from '@/components/auth/turnstile'
 import { Input } from '@/components/ui/input'
 import { checkEmailSchema } from '@/lib/validations/auth'
 import { SEND_EMAIL } from '@/queries'
@@ -40,6 +41,7 @@ export function ResetPasswordForm() {
     sendTokenToEmail: { lastSent: string; message: string } | null
   }>({ sendTokenToEmail: null })
   const client = useApolloClient()
+  const captcha = useCaptcha()
 
   const { minutes, seconds } = useCountdown(
     currentData.sendTokenToEmail
@@ -62,6 +64,7 @@ export function ResetPasswordForm() {
           tokenType: 'RESET_PASSWORD',
           email,
           redirectUrl: `${env.NEXT_PUBLIC_APP_URL}/sign-in/reset-password/step2`,
+          captchaToken: captcha.token,
         },
       },
       errorPolicy: 'all',
@@ -70,6 +73,7 @@ export function ResetPasswordForm() {
 
     setCurrentData(data)
     setIsLoading(false)
+    captcha.reset()
 
     data.sendTokenToEmail
       ? toast.success(data.sendTokenToEmail.message)
@@ -108,7 +112,9 @@ export function ResetPasswordForm() {
           </Alert>
         )}
 
-        <Button disabled={isLoading || hasCountdown}>
+        {!hasCountdown && captcha.widget}
+
+        <Button disabled={isLoading || hasCountdown || !captcha.isReady}>
           {isLoading && (
             <Icons.Spinner
               className="mr-2 size-4 animate-spin"

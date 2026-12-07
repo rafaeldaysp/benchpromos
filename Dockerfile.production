@@ -12,6 +12,7 @@ ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_GTAG
 ARG NEXT_PUBLIC_GTM
 ARG NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 RUN --mount=type=secret,id=web_env,target=/app/.env,required=true npm run build && find .next/standalone -maxdepth 1 -type f -name '.env*' -delete
 
 FROM node:22-alpine AS production
