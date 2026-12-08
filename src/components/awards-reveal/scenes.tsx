@@ -85,10 +85,12 @@ export function SceneTitle({
 }
 
 export function SceneInterlude({
+  opening = false,
   paused,
   duration,
   onDone,
 }: {
+  opening?: boolean
   paused: boolean
   duration: number
   onDone: () => void
@@ -103,9 +105,11 @@ export function SceneInterlude({
           {...enter(0.14, 24)}
           className="ceremony-display ceremony-interlude-title"
         >
-          <span className="ceremony-interlude-prefix block">Próxima</span>{' '}
+          <span className="ceremony-interlude-prefix block">
+            {opening ? 'O Bench Awards está' : 'Próxima'}
+          </span>{' '}
           <span className="ceremony-interlude-main ceremony-gold-type block">
-            categoria
+            {opening ? 'começando' : 'categoria'}
           </span>
         </motion.h2>
         <div aria-hidden className="ceremony-interlude-rule" />

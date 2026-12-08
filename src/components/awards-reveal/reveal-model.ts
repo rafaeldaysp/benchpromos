@@ -77,7 +77,7 @@ export function next(step: RevealStep, awards: RevealAwards): RevealStep {
   const count = awards.categories.length
   switch (step.kind) {
     case 'lobby':
-      return count > 0 ? { kind: 'title', category: 0 } : step
+      return count > 0 ? { kind: 'interlude', category: 0 } : step
     case 'title':
       return awards.categories[step.category].options.length > 0
         ? { kind: 'nominee', category: step.category, nominee: 0 }
@@ -111,11 +111,11 @@ export function previous(step: RevealStep, awards: RevealAwards): RevealStep {
     case 'lobby':
       return step
     case 'title':
-      return step.category > 0
-        ? { kind: 'interlude', category: step.category }
-        : { kind: 'lobby' }
+      return { kind: 'interlude', category: step.category }
     case 'interlude':
-      return { kind: 'scoreboard', category: step.category - 1 }
+      return step.category > 0
+        ? { kind: 'scoreboard', category: step.category - 1 }
+        : { kind: 'lobby' }
     case 'nominee':
       return step.nominee > 0
         ? { ...step, nominee: step.nominee - 1 }
@@ -196,8 +196,6 @@ export function loadStep(awards: RevealAwards): RevealStep {
       const category = awards.categories[step.category]
       if (!category) return { kind: 'lobby' }
       const empty = category.options.length === 0
-      if (step.kind === 'interlude' && step.category === 0)
-        return { kind: 'lobby' }
       if (
         empty &&
         step.kind !== 'title' &&

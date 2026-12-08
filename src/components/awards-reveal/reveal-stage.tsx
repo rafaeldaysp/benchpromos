@@ -156,7 +156,7 @@ function primaryLabel(
         ? 'Próxima categoria'
         : 'Encerrar com os campeões'
     case 'interlude':
-      return 'Apresentar categoria'
+      return step.category === 0 ? 'Primeira categoria' : 'Apresentar categoria'
     case 'finale':
       return 'Voltar ao início'
   }
@@ -374,7 +374,6 @@ function Ceremony({
   const start = useCallback(() => {
     revealAudio.prime()
     if (saved.kind === 'lobby') {
-      if (awards.categories.length > 0) revealAudio.playTheme()
       go(next(saved, awards), 'forward')
     } else {
       if (
@@ -556,6 +555,7 @@ function Ceremony({
             )}
             {step.kind === 'interlude' && (
               <SceneInterlude
+                opening={step.category === 0}
                 paused={paused}
                 duration={INTERLUDE_MS}
                 onDone={advance}
