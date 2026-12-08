@@ -4,6 +4,7 @@
 
 const THEME_SRC = '/awards/awards.mp3'
 const THEME_VOLUME = 0.55
+const THEME_FADE_MS = 2500
 
 type Ctx = {
   ctx: AudioContext
@@ -13,7 +14,15 @@ type Ctx = {
 
 let shared: Ctx | null = null
 let theme: HTMLAudioElement | null = null
+let fadeTimer: number | null = null
 let muted = false
+
+function cancelFade() {
+  if (fadeTimer !== null) {
+    window.clearInterval(fadeTimer)
+    fadeTimer = null
+  }
+}
 
 function getTheme(): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null
@@ -179,6 +188,8 @@ export const revealAudio = {
   playTheme() {
     const audio = getTheme()
     if (!audio) return
+    cancelFade()
+    audio.volume = THEME_VOLUME
     audio.muted = muted
     rewind(audio)
     void audio.play().catch(() => {
@@ -186,11 +197,41 @@ export const revealAudio = {
     })
   },
 
+  /** Gently fades the ceremony theme song out to silence, then stops and rewinds it. */
+  fadeOutTheme(durationMs = THEME_FADE_MS) {
+    if (!theme || theme.paused || theme.ended) {
+      cancelFade()
+      return
+    }
+    cancelFade()
+    const audio = theme
+    const startVolume = audio.volume
+    if (startVolume <= 0 || durationMs <= 0) {
+      audio.pause()
+      rewind(audio)
+      audio.volume = THEME_VOLUME
+      return
+    }
+    const startedAt = performance.now()
+    fadeTimer = window.setInterval(() => {
+      const progress = Math.min(1, (performance.now() - startedAt) / durationMs)
+      audio.volume = Math.max(0, startVolume * (1 - progress) * (1 - progress))
+      if (progress >= 1) {
+        cancelFade()
+        audio.pause()
+        rewind(audio)
+        audio.volume = THEME_VOLUME
+      }
+    }, 40)
+  },
+
   /** Stops the ceremony theme song and rewinds it to the start. */
   stopTheme() {
+    cancelFade()
     if (!theme) return
     theme.pause()
     rewind(theme)
+    theme.volume = THEME_VOLUME
   },
 
   isThemePlaying() {

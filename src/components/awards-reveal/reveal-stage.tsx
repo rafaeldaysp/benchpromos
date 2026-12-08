@@ -302,7 +302,11 @@ function Ceremony({
         revealAudio.categoryStinger()
       } else if (target.kind === 'nominee' && how === 'forward') {
         revealAudio.nominee()
+      } else if (target.kind === 'lineup') {
+        revealAudio.fadeOutTheme()
+        revealAudio.tick()
       } else if (target.kind === 'finale') {
+        revealAudio.fadeOutTheme(800)
         revealAudio.fanfare()
         celebrate(true)
       } else {
@@ -371,7 +375,13 @@ function Ceremony({
       if (awards.categories.length > 0) revealAudio.playTheme()
       go(next(saved, awards), 'forward')
     } else {
-      if (saved.kind !== 'finale') revealAudio.playTheme()
+      if (
+        saved.kind === 'interlude' ||
+        saved.kind === 'title' ||
+        saved.kind === 'nominee'
+      ) {
+        revealAudio.playTheme()
+      }
       go(saved, 'jump')
     }
   }, [awards, go, saved])
