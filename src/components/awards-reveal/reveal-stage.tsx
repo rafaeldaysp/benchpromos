@@ -49,6 +49,8 @@ import {
 } from './stage-parts'
 import './reveal-gold.css'
 
+const INTERLUDE_MS = 5000
+const TITLE_MS = 4000
 const NOMINEE_MS = 5000
 const PLACEMENT_SUSPENSE_MS = 2600
 const WINNER_SUSPENSE_MS = 4200
@@ -521,7 +523,13 @@ function Ceremony({
               />
             )}
             {step.kind === 'title' && inCategory && (
-              <SceneTitle category={inCategory} index={step.category} />
+              <SceneTitle
+                category={inCategory}
+                index={step.category}
+                paused={paused}
+                duration={TITLE_MS}
+                onDone={advance}
+              />
             )}
             {step.kind === 'nominee' && inCategory && (
               <SceneNominee
@@ -546,7 +554,13 @@ function Ceremony({
             {step.kind === 'scoreboard' && inCategory && (
               <SceneScoreboard category={inCategory} index={step.category} />
             )}
-            {step.kind === 'interlude' && <SceneInterlude />}
+            {step.kind === 'interlude' && (
+              <SceneInterlude
+                paused={paused}
+                duration={INTERLUDE_MS}
+                onDone={advance}
+              />
+            )}
             {step.kind === 'finale' && <SceneFinale awards={awards} />}
           </motion.div>
         </AnimatePresence>
@@ -704,10 +718,14 @@ function ControlBar({
             >
               {label}
             </button>
-            {step.kind === 'nominee' && (
+            {(step.kind === 'interlude' ||
+              step.kind === 'title' ||
+              step.kind === 'nominee') && (
               <ControlButton
                 label={
-                  paused ? 'Continuar os indicados' : 'Pausar os indicados'
+                  paused
+                    ? 'Continuar avanço automático'
+                    : 'Pausar avanço automático'
                 }
                 shortcut="P"
                 onClick={onTogglePause}

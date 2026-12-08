@@ -2,7 +2,7 @@
 // plus the background theme track played from `/awards/awards.mp3`. Both are
 // initialized lazily on the first presenter click (browsers block audio before a gesture).
 
-const THEME_SRC = '/awards/awards.mp3'
+const THEME_SRC = '/awards/awards.mp3?v=3'
 const THEME_VOLUME = 0.55
 const THEME_FADE_MS = 2500
 

@@ -39,11 +39,18 @@ function useEntrance() {
 export function SceneTitle({
   category,
   index,
+  paused,
+  duration,
+  onDone,
 }: {
   category: RevealCategory
   index: number
+  paused: boolean
+  duration: number
+  onDone: () => void
 }) {
   const enter = useEntrance()
+  useAutoAdvance({ duration, paused, onDone })
 
   return (
     <div className="ceremony-title-scene flex h-full flex-col items-center justify-center overflow-y-auto px-[8cqw] text-center">
@@ -77,8 +84,17 @@ export function SceneTitle({
   )
 }
 
-export function SceneInterlude() {
+export function SceneInterlude({
+  paused,
+  duration,
+  onDone,
+}: {
+  paused: boolean
+  duration: number
+  onDone: () => void
+}) {
   const enter = useEntrance()
+  useAutoAdvance({ duration, paused, onDone })
 
   return (
     <div className="ceremony-interlude relative grid size-full place-items-center overflow-y-auto px-[7cqw]">
