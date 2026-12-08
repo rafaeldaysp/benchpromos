@@ -242,6 +242,7 @@ function Ceremony({
       window.clearTimeout(suspenseTimer.current)
       window.clearTimeout(idleTimer.current)
       stopDrumroll.current()
+      revealAudio.stopTheme()
     },
     [],
   )
@@ -293,13 +294,20 @@ function Ceremony({
         revealAudio.tick()
         return
       }
-      if (target.kind === 'title') revealAudio.categoryStinger()
-      else if (target.kind === 'nominee' && how === 'forward')
+      if (target.kind === 'interlude') {
+        if (how === 'forward') revealAudio.playTheme()
+        else revealAudio.tick()
+      } else if (target.kind === 'title') {
+        if (!revealAudio.isThemePlaying()) revealAudio.playTheme()
+        revealAudio.categoryStinger()
+      } else if (target.kind === 'nominee' && how === 'forward') {
         revealAudio.nominee()
-      else if (target.kind === 'finale') {
+      } else if (target.kind === 'finale') {
         revealAudio.fanfare()
         celebrate(true)
-      } else revealAudio.tick()
+      } else {
+        revealAudio.tick()
+      }
     },
     [awards.id, celebrate],
   )
@@ -359,8 +367,13 @@ function Ceremony({
 
   const start = useCallback(() => {
     revealAudio.prime()
-    if (saved.kind === 'lobby') go(next(saved, awards), 'forward')
-    else go(saved, 'jump')
+    if (saved.kind === 'lobby') {
+      if (awards.categories.length > 0) revealAudio.playTheme()
+      go(next(saved, awards), 'forward')
+    } else {
+      if (saved.kind !== 'finale') revealAudio.playTheme()
+      go(saved, 'jump')
+    }
   }, [awards, go, saved])
 
   const reset = useCallback(() => {
@@ -491,6 +504,7 @@ function Ceremony({
                 onStart={start}
                 onJump={(category) => {
                   revealAudio.prime()
+                  revealAudio.playTheme()
                   go({ kind: 'title', category }, 'jump')
                 }}
                 onReset={reset}

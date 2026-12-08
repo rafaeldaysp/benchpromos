@@ -1,6 +1,9 @@
-// Synthesized sound package for the awards reveal. Everything is generated with the
-// Web Audio API, so there are no audio files to ship or license. The context is
-// created lazily on the first presenter click (browsers block audio before a gesture).
+// Sound package for the awards reveal: Web Audio API stingers for ceremony cues
+// plus the background theme track played from `/awards/awards.mp3`. Both are
+// initialized lazily on the first presenter click (browsers block audio before a gesture).
+
+const THEME_SRC = '/awards/awards.mp3'
+const THEME_VOLUME = 0.55
 
 type Ctx = {
   ctx: AudioContext
@@ -9,7 +12,29 @@ type Ctx = {
 }
 
 let shared: Ctx | null = null
+let theme: HTMLAudioElement | null = null
 let muted = false
+
+function getTheme(): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null
+  if (!theme) {
+    const audio = new Audio(THEME_SRC)
+    audio.preload = 'auto'
+    audio.volume = THEME_VOLUME
+    audio.muted = muted
+    theme = audio
+  }
+  return theme
+}
+
+function rewind(audio: HTMLAudioElement) {
+  if (audio.currentTime === 0) return
+  try {
+    audio.currentTime = 0
+  } catch {
+    // Metadata not ready yet; playback starts from 0 anyway.
+  }
+}
 
 function getCtx(): Ctx | null {
   if (typeof window === 'undefined') return null
@@ -147,6 +172,29 @@ export const revealAudio = {
 
   setMuted(value: boolean) {
     muted = value
+    if (theme) theme.muted = value
+  },
+
+  /** Starts or restarts the ceremony theme song from the beginning. */
+  playTheme() {
+    const audio = getTheme()
+    if (!audio) return
+    audio.muted = muted
+    rewind(audio)
+    void audio.play().catch(() => {
+      // Autoplay blocked or interrupted by an immediate stop.
+    })
+  },
+
+  /** Stops the ceremony theme song and rewinds it to the start. */
+  stopTheme() {
+    if (!theme) return
+    theme.pause()
+    rewind(theme)
+  },
+
+  isThemePlaying() {
+    return Boolean(theme && !theme.paused && !theme.ended)
   },
 
   /** Category title card: a rising air sweep into a low hit with a bright shimmer. */
