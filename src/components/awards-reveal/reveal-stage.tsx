@@ -12,10 +12,12 @@ import {
   Play,
   Video,
   VideoOff,
+  Volume1,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
+import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 import { revealAudio } from './reveal-audio'
 import {
@@ -56,6 +58,8 @@ const PLACEMENT_SUSPENSE_MS = 2600
 const WINNER_SUSPENSE_MS = 4200
 const IDLE_MS = 2500
 const MUTED_KEY = 'bench-awards-reveal:muted'
+const VOLUME_KEY = 'bench-awards-reveal:volume'
+const VOLUME_DEFAULT = 1
 const CAMERAS_KEY = 'bench-awards-reveal:cameras'
 const CAMERA_WIDTH_KEY = 'bench-awards-reveal:camera-width'
 const CAMERA_WIDTH_DEFAULT = 0.2
@@ -199,6 +203,15 @@ function Ceremony({
   const [suspense, setSuspense] = useState<Suspense | null>(null)
   const [paused, setPaused] = useState(false)
   const [muted, setMuted] = useState(() => readSetting(MUTED_KEY) === '1')
+  const [volume, setVolume] = useState(() => {
+    const raw = readSetting(VOLUME_KEY)
+    if (raw === null) return VOLUME_DEFAULT
+    const parsed = Number(raw)
+    return Number.isFinite(parsed)
+      ? Math.min(1, Math.max(0, parsed))
+      : VOLUME_DEFAULT
+  })
+  const lastVolumeRef = useRef(volume > 0 ? volume : VOLUME_DEFAULT)
   // On by default: the reveal is made for the live, where three cameras share the screen.
   const [cameras, setCameras] = useState(() => readSetting(CAMERAS_KEY) !== '0')
   // Share of the screen kept free for the cameras, dragged to match the live layout.
@@ -216,6 +229,28 @@ function Ceremony({
     revealAudio.setMuted(muted)
     writeSetting(MUTED_KEY, muted ? '1' : '0')
   }, [muted])
+
+  useEffect(() => {
+    revealAudio.setVolume(volume)
+    writeSetting(VOLUME_KEY, String(volume))
+    if (volume > 0) lastVolumeRef.current = volume
+  }, [volume])
+
+  const handleVolumeChange = useCallback((nextVolume: number) => {
+    const clamped = Math.min(1, Math.max(0, nextVolume))
+    setVolume(clamped)
+    setMuted(clamped === 0)
+  }, [])
+
+  const toggleMute = useCallback(() => {
+    setMuted((wasMuted) => {
+      if (wasMuted || volume === 0) {
+        if (volume === 0) setVolume(lastVolumeRef.current || VOLUME_DEFAULT)
+        return false
+      }
+      return true
+    })
+  }, [volume])
 
   useEffect(() => {
     writeSetting(CAMERAS_KEY, cameras ? '1' : '0')
@@ -395,7 +430,8 @@ function Ceremony({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
-      if (target.closest('button, a, input, select, textarea')) return
+      if (target.closest('button, a, input, select, textarea, [role="slider"]'))
+        return
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
       switch (event.key) {
@@ -419,7 +455,7 @@ function Ceremony({
           break
         case 'm':
         case 'M':
-          setMuted((value) => !value)
+          toggleMute()
           break
         case 'f':
         case 'F':
@@ -441,7 +477,16 @@ function Ceremony({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [advance, back, go, start, step.kind, suspense, toggleFullscreen])
+  }, [
+    advance,
+    back,
+    go,
+    start,
+    step.kind,
+    suspense,
+    toggleFullscreen,
+    toggleMute,
+  ])
 
   const wake = useCallback(() => {
     setIdle(false)
@@ -582,13 +627,15 @@ function Ceremony({
           busy={suspense !== null}
           paused={paused}
           muted={muted}
+          volume={volume}
           cameras={cameras}
           fullscreen={fullscreen}
           onLobby={() => !suspense && go({ kind: 'lobby' }, 'jump')}
           onBack={back}
           onPrimary={step.kind === 'lobby' ? start : advance}
           onTogglePause={() => setPaused((v) => !v)}
-          onToggleMute={() => setMuted((v) => !v)}
+          onToggleMute={toggleMute}
+          onVolumeChange={handleVolumeChange}
           onToggleCameras={() => setCameras((v) => !v)}
           onToggleFullscreen={toggleFullscreen}
           onExit={onExit}
@@ -640,6 +687,70 @@ function ControlButton({
   )
 }
 
+function VolumeControl({
+  muted,
+  volume,
+  onToggleMute,
+  onVolumeChange,
+}: {
+  muted: boolean
+  volume: number
+  onToggleMute: () => void
+  onVolumeChange: (volume: number) => void
+}) {
+  const pointerDragRef = useRef(false)
+  const effective = muted ? 0 : volume
+  const percent = Math.round(effective * 100)
+  const Icon = effective === 0 ? VolumeX : effective < 0.5 ? Volume1 : Volume2
+
+  return (
+    <div className="flex items-center gap-1 rounded-full pr-2.5 transition-colors hover:bg-muted/50">
+      <ControlButton
+        label={effective === 0 ? 'Ligar som' : 'Desligar som'}
+        shortcut="M"
+        onClick={onToggleMute}
+      >
+        <Icon className="size-[18px]" />
+      </ControlButton>
+      <div
+        className="flex h-10 w-20 items-center sm:w-24"
+        onPointerDown={() => {
+          pointerDragRef.current = true
+        }}
+      >
+        <Slider
+          aria-label="Volume do som"
+          value={[percent]}
+          min={0}
+          max={100}
+          step={1}
+          onValueChange={([value]) => {
+            if (typeof value === 'number') onVolumeChange(value / 100)
+          }}
+          onValueCommit={() => {
+            if (!pointerDragRef.current) return
+            pointerDragRef.current = false
+            // Return Space to "advance" after adjusting volume with mouse.
+            requestAnimationFrame(() => {
+              const active = document.activeElement
+              if (
+                active instanceof HTMLElement &&
+                active.getAttribute('role') === 'slider'
+              ) {
+                active.blur()
+              }
+            })
+          }}
+          className="cursor-pointer"
+        />
+      </div>
+      <span className="w-8 select-none text-right text-[11px] font-medium tabular-nums text-muted-foreground">
+        {percent}%
+      </span>
+    </div>
+  )
+}
+
 function ControlBar({
   hidden,
   faded,
@@ -648,6 +759,7 @@ function ControlBar({
   busy,
   paused,
   muted,
+  volume,
   cameras,
   fullscreen,
   onLobby,
@@ -655,6 +767,7 @@ function ControlBar({
   onPrimary,
   onTogglePause,
   onToggleMute,
+  onVolumeChange,
   onToggleCameras,
   onToggleFullscreen,
   onExit,
@@ -666,6 +779,7 @@ function ControlBar({
   busy: boolean
   paused: boolean
   muted: boolean
+  volume: number
   cameras: boolean
   fullscreen: boolean
   onLobby: () => void
@@ -673,6 +787,7 @@ function ControlBar({
   onPrimary: () => void
   onTogglePause: () => void
   onToggleMute: () => void
+  onVolumeChange: (volume: number) => void
   onToggleCameras: () => void
   onToggleFullscreen: () => void
   onExit: () => void
@@ -739,17 +854,12 @@ function ControlBar({
             )}
           </>
         )}
-        <ControlButton
-          label={muted ? 'Ligar som' : 'Desligar som'}
-          shortcut="M"
-          onClick={onToggleMute}
-        >
-          {muted ? (
-            <VolumeX className="size-[18px]" />
-          ) : (
-            <Volume2 className="size-[18px]" />
-          )}
-        </ControlButton>
+        <VolumeControl
+          muted={muted}
+          volume={volume}
+          onToggleMute={onToggleMute}
+          onVolumeChange={onVolumeChange}
+        />
         <ControlButton
           label={
             cameras

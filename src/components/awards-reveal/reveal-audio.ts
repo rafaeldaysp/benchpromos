@@ -3,6 +3,7 @@
 // initialized lazily on the first presenter click (browsers block audio before a gesture).
 
 const THEME_SRC = '/awards/awards.mp3?v=3'
+const MASTER_GAIN = 0.7
 const THEME_VOLUME = 0.55
 const THEME_FADE_MS = 2500
 
@@ -17,7 +18,30 @@ type Ctx = {
 let shared: Ctx | null = null
 let theme: HTMLAudioElement | null = null
 let fadeTimer: number | null = null
+let fadeFactor = 1
+let volume = 1
 let muted = false
+
+function clampVolume(value: number) {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1
+}
+
+function effectiveVolume() {
+  return muted ? 0 : volume
+}
+
+function syncAudio() {
+  const level = effectiveVolume()
+  if (shared) {
+    const { ctx, master } = shared
+    master.gain.cancelScheduledValues(ctx.currentTime)
+    master.gain.setTargetAtTime(MASTER_GAIN * level, ctx.currentTime, 0.015)
+  }
+  if (theme) {
+    theme.muted = level <= 0
+    theme.volume = Math.min(1, Math.max(0, THEME_VOLUME * volume * fadeFactor))
+  }
+}
 
 function cancelFade() {
   if (fadeTimer !== null) {
@@ -31,8 +55,8 @@ function getTheme(): HTMLAudioElement | null {
   if (!theme) {
     const audio = new Audio(THEME_SRC)
     audio.preload = 'auto'
-    audio.volume = THEME_VOLUME
-    audio.muted = muted
+    audio.volume = THEME_VOLUME * volume
+    audio.muted = effectiveVolume() <= 0
     theme = audio
   }
   return theme
@@ -57,7 +81,7 @@ function getCtx(): Ctx | null {
     if (!AC) return null
     const ctx = new AC()
     const master = ctx.createGain()
-    master.gain.value = 0.7
+    master.gain.value = MASTER_GAIN * effectiveVolume()
     // A gentle limiter so stacked stingers never clip on stream.
     const limiter = ctx.createDynamicsCompressor()
     limiter.threshold.value = -10
@@ -197,7 +221,7 @@ function noiseBurst(
 }
 
 function play(fn: (c: Ctx) => void) {
-  if (muted) return
+  if (effectiveVolume() <= 0) return
   const c = getCtx()
   if (c) fn(c)
 }
@@ -210,7 +234,12 @@ export const revealAudio = {
 
   setMuted(value: boolean) {
     muted = value
-    if (theme) theme.muted = value
+    syncAudio()
+  },
+
+  setVolume(value: number) {
+    volume = clampVolume(value)
+    syncAudio()
   },
 
   /** Starts or restarts the ceremony theme song from the beginning. */
@@ -218,8 +247,8 @@ export const revealAudio = {
     const audio = getTheme()
     if (!audio) return
     cancelFade()
-    audio.volume = THEME_VOLUME
-    audio.muted = muted
+    fadeFactor = 1
+    syncAudio()
     rewind(audio)
     void audio.play().catch(() => {
       // Autoplay blocked or interrupted by an immediate stop.
@@ -230,26 +259,33 @@ export const revealAudio = {
   fadeOutTheme(durationMs = THEME_FADE_MS) {
     if (!theme || theme.paused || theme.ended) {
       cancelFade()
+      fadeFactor = 1
       return
     }
     cancelFade()
     const audio = theme
-    const startVolume = audio.volume
-    if (startVolume <= 0 || durationMs <= 0) {
+    const startFactor = fadeFactor
+    if (startFactor <= 0 || durationMs <= 0) {
       audio.pause()
       rewind(audio)
-      audio.volume = THEME_VOLUME
+      fadeFactor = 1
+      syncAudio()
       return
     }
     const startedAt = performance.now()
     fadeTimer = window.setInterval(() => {
       const progress = Math.min(1, (performance.now() - startedAt) / durationMs)
-      audio.volume = Math.max(0, startVolume * (1 - progress) * (1 - progress))
+      fadeFactor = Math.max(0, startFactor * (1 - progress) * (1 - progress))
+      audio.volume = Math.min(
+        1,
+        Math.max(0, THEME_VOLUME * volume * fadeFactor),
+      )
       if (progress >= 1) {
         cancelFade()
         audio.pause()
         rewind(audio)
-        audio.volume = THEME_VOLUME
+        fadeFactor = 1
+        syncAudio()
       }
     }, 40)
   },
@@ -257,10 +293,11 @@ export const revealAudio = {
   /** Stops the ceremony theme song and rewinds it to the start. */
   stopTheme() {
     cancelFade()
+    fadeFactor = 1
     if (!theme) return
     theme.pause()
     rewind(theme)
-    theme.volume = THEME_VOLUME
+    syncAudio()
   },
 
   isThemePlaying() {
@@ -328,7 +365,7 @@ export const revealAudio = {
 
   /** Snare roll that builds for `seconds`; returns a stop function. */
   drumroll(seconds: number) {
-    if (muted) return () => {}
+    if (effectiveVolume() <= 0) return () => {}
     const c = getCtx()
     if (!c) return () => {}
     const start = c.ctx.currentTime
