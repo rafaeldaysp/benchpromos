@@ -257,16 +257,15 @@ export function RankingClient({
   )
 
   const handleSelectTest = (nextTest: BenchLabsTestCode) => {
-    setFilters({
+    // Hardware filters (type, GPU, CPU, power) carry over between tests;
+    // only test-specific state (variant, score key, page) resets.
+    setFilters((prev) => ({
+      ...prev,
       test: nextTest,
       variant: '',
-      bucket: filters.bucket,
-      type: filters.type,
       key: '',
-      gpu: '',
-      cpuTier: '',
       page: 1,
-    })
+    }))
   }
 
   const handleClearFilters = () => {
@@ -709,8 +708,6 @@ export function RankingClient({
                           setFilters((prev) => ({
                             ...prev,
                             variant: v.variant,
-                            gpu: '',
-                            cpuTier: '',
                             page: 1,
                           }))
                         }
