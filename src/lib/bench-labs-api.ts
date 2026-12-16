@@ -456,7 +456,7 @@ const getCachedModelDetail = unstable_cache(
 
 export async function getModelDetail(
   slug: string,
-  bucket: BenchLabsModelBucket = 'plugged-performance',
+  bucket: BenchLabsModelBucket = 'plugged',
 ): Promise<ModelDetailResponse> {
   return getCachedModelDetail(slug, bucket)
 }

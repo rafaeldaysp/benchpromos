@@ -39,8 +39,8 @@ import {
   formatScoreValue,
   formatUnitLabel,
   formatVariantLabel,
-  getPowerBadge,
   getTestMeta,
+  isBatteryResult,
   normalizeGpuLabel,
   type BenchLabsBucket,
   type BenchLabsCpuTier,
@@ -75,43 +75,12 @@ interface RankingClientProps {
   initialError?: { message: string; retryAfter?: number } | null
 }
 
-function PowerBadge({
-  power,
-  compact = false,
-}: {
-  power: LeaderboardEntry['power']
-  compact?: boolean
-}) {
-  const badge = getPowerBadge(power)
-  const toneClasses = {
-    performance: 'border-[#3DDC97]/30 bg-[#3DDC97]/[0.12] text-[#3DDC97]',
-    balanced: 'border-[#9B6BF2]/30 bg-[#9B6BF2]/[0.14] text-[#C4B5FD]',
-    battery: 'border-[#FF8A3D]/30 bg-[#FF8A3D]/[0.14] text-[#FF8A3D]',
-    muted: 'border-[#352C51] bg-[#241B3D] text-[#A49FBE]',
-  }[badge.tone]
-
-  if (compact) {
-    const textColor = {
-      performance: 'text-[#3DDC97]',
-      balanced: 'text-[#C4B5FD]',
-      battery: 'text-[#FF8A3D]',
-      muted: 'text-[#A49FBE]',
-    }[badge.tone]
-    return (
-      <span className={cn('text-[10px] font-semibold', textColor)}>
-        {badge.label}
-      </span>
-    )
-  }
-
+/** "Na bateria" for notebook results run off the charger; nothing otherwise. */
+function BatteryBadge({ entry }: { entry: LeaderboardEntry }) {
+  if (!isBatteryResult(entry)) return null
   return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none',
-        toneClasses,
-      )}
-    >
-      {badge.label}
+    <span className="inline-flex items-center rounded-full border border-[#FF8A3D]/30 bg-[#FF8A3D]/[0.14] px-2.5 py-1 text-[11px] font-semibold leading-none text-[#FF8A3D]">
+      Na bateria
     </span>
   )
 }
@@ -897,7 +866,7 @@ export function RankingClient({
                                 {medal.label}
                               </span>
                             </div>
-                            <PowerBadge power={entry.power} />
+                            <BatteryBadge entry={entry} />
                           </div>
 
                           <div className="flex min-w-0 flex-col gap-1.5">
@@ -985,7 +954,7 @@ export function RankingClient({
                             1º LUGAR
                           </span>
                         </div>
-                        <PowerBadge power={podium[0].power} />
+                        <BatteryBadge entry={podium[0]} />
                       </div>
 
                       <div className="flex min-w-0 flex-col gap-1">
@@ -1140,7 +1109,6 @@ export function RankingClient({
                   <div className="w-[52px] shrink-0">Pos.</div>
                   <div className="min-w-0 flex-1">Quem enviou</div>
                   <div className="w-[148px] shrink-0">Hardware</div>
-                  <div className="w-[128px] shrink-0">Modo</div>
                   <div className="w-[148px] shrink-0 text-right">Nota</div>
                 </div>
 
@@ -1185,6 +1153,11 @@ export function RankingClient({
                               ? 'Desktop'
                               : 'Notebook'}
                           </span>
+                          {isBatteryResult(entry) && (
+                            <span className="rounded-full border border-[#FF8A3D]/30 bg-[#FF8A3D]/[0.14] px-2 py-0.5 text-[10px] font-semibold text-[#FF8A3D] md:text-[11px]">
+                              Na bateria
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px] leading-snug text-[#A49FBE] md:text-[13px]">
@@ -1220,11 +1193,6 @@ export function RankingClient({
                         )}
                       </div>
 
-                      {/* Desktop Power Mode Lane */}
-                      <div className="hidden w-[128px] shrink-0 items-center md:flex">
-                        <PowerBadge power={entry.power} />
-                      </div>
-
                       {/* Score Lane */}
                       <div className="flex shrink-0 flex-col items-end gap-0.5 md:w-[148px] md:flex-row md:items-baseline md:justify-end md:gap-1.5">
                         <span className="font-mono text-[15px] font-bold tabular-nums text-[#F5F2F9] md:text-lg">
@@ -1232,9 +1200,6 @@ export function RankingClient({
                         </span>
                         <span className="hidden text-xs font-medium text-[#A49FBE] md:inline">
                           {formatUnitLabel(activeUnit)}
-                        </span>
-                        <span className="md:hidden">
-                          <PowerBadge power={entry.power} compact />
                         </span>
                       </div>
                     </article>

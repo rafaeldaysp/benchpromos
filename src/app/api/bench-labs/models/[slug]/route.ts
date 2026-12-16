@@ -3,9 +3,7 @@ import { z } from 'zod'
 
 import { BenchLabsApiError, getModelDetail } from '@/lib/bench-labs-api'
 
-const bucketSchema = z
-  .enum(['plugged-performance', 'plugged-balanced', 'battery'])
-  .default('plugged-performance')
+const bucketSchema = z.enum(['plugged', 'battery']).default('plugged')
 
 export async function GET(
   request: Request,

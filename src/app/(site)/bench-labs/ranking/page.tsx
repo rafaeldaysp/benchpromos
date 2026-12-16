@@ -3,7 +3,7 @@ import { type Metadata } from 'next'
 import { BenchLabsApiError, getLeaderboard } from '@/lib/bench-labs-api'
 import {
   isValidTestCode,
-  type BenchLabsBucket,
+  parseBucket,
   type BenchLabsCpuTier,
   type BenchLabsMachineType,
   type BenchLabsTestCode,
@@ -23,12 +23,6 @@ export const metadata: Metadata = {
   },
 }
 
-const VALID_BUCKETS = new Set<BenchLabsBucket>([
-  'all',
-  'plugged-performance',
-  'plugged-balanced',
-  'battery',
-])
 const VALID_CPU_TIERS = new Set<BenchLabsCpuTier>([
   'linha-9',
   'linha-7',
@@ -49,11 +43,7 @@ export default async function BenchLabsRankingPage({
   const test: BenchLabsTestCode =
     rawTest && isValidTestCode(rawTest) ? rawTest : 'gpu'
 
-  const rawBucket = readSingle(searchParams.energia) as
-    | BenchLabsBucket
-    | undefined
-  const bucket: BenchLabsBucket =
-    rawBucket && VALID_BUCKETS.has(rawBucket) ? rawBucket : 'all'
+  const bucket = parseBucket(readSingle(searchParams.energia))
 
   const rawType = readSingle(searchParams.tipo)
   const type: BenchLabsMachineType | '' =

@@ -6,9 +6,7 @@ import { isValidTestCode } from '@/lib/bench-labs-catalog'
 
 const querySchema = z.object({
   variant: z.string().max(60).optional(),
-  bucket: z
-    .enum(['all', 'plugged-performance', 'plugged-balanced', 'battery'])
-    .optional(),
+  bucket: z.enum(['all', 'plugged', 'battery']).optional(),
   type: z.enum(['notebook', 'desktop']).optional(),
   key: z.string().max(60).optional(),
   gpu: z.string().max(120).optional(),

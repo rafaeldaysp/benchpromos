@@ -16,11 +16,9 @@ export type BenchLabsTestCode =
   | 'p_design'
   | 'p_video'
 
-export type BenchLabsBucket =
-  | 'all'
-  | 'plugged-performance'
-  | 'plugged-balanced'
-  | 'battery'
+// The Windows power plan is not shown on the site (it is unreliable: brand
+// apps like Armoury Crate or Vantage override it), only on charger vs battery.
+export type BenchLabsBucket = 'all' | 'plugged' | 'battery'
 
 export type BenchLabsModelBucket = Exclude<BenchLabsBucket, 'all'>
 
@@ -338,18 +336,18 @@ export const POWER_BUCKETS: {
   shortLabel: string
 }[] = [
   { value: 'all', label: 'Energia: Todos', shortLabel: 'Todos' },
-  {
-    value: 'plugged-performance',
-    label: 'Na tomada · Desempenho',
-    shortLabel: 'Desempenho',
-  },
-  {
-    value: 'plugged-balanced',
-    label: 'Na tomada · Equilibrado',
-    shortLabel: 'Equilibrado',
-  },
+  { value: 'plugged', label: 'Na tomada', shortLabel: 'Na tomada' },
   { value: 'battery', label: 'Na bateria', shortLabel: 'Na bateria' },
 ]
+
+/** Reads an `energia` URL value, mapping old power-plan links to `plugged`. */
+export function parseBucket(raw: string | undefined): BenchLabsBucket {
+  if (raw === 'plugged' || raw === 'battery') return raw
+  if (raw === 'plugged-performance' || raw === 'plugged-balanced') {
+    return 'plugged'
+  }
+  return 'all'
+}
 
 export const CPU_TIERS: {
   id: BenchLabsCpuTier
@@ -461,27 +459,12 @@ export function formatUnitLabel(unit: string, long = false): string {
   return unit
 }
 
-export function getPowerBadge(power: {
-  profile: string
-  onCharger: boolean | null
-}): {
-  label: string
-  tone: 'performance' | 'balanced' | 'battery' | 'muted'
-} {
-  if (power.onCharger === false) {
-    return { label: 'Na bateria', tone: 'battery' }
-  }
-  const p = power.profile.toLowerCase()
-  if (p === 'performance') {
-    return { label: 'Desempenho', tone: 'performance' }
-  }
-  if (p === 'balanced') {
-    return { label: 'Equilibrado', tone: 'balanced' }
-  }
-  if (p === 'efficiency') {
-    return { label: 'Eficiência', tone: 'muted' }
-  }
-  return { label: 'Padrão', tone: 'muted' }
+/** The only power badge shown: a notebook result run off the charger. */
+export function isBatteryResult(entry: {
+  hardware: { type: string }
+  power: { onCharger: boolean | null }
+}): boolean {
+  return entry.hardware.type === 'notebook' && entry.power.onCharger === false
 }
 
 export function formatHardwareChips(hardware: {

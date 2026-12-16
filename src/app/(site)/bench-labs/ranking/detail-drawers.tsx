@@ -36,8 +36,7 @@ import {
 import { cn } from '@/lib/utils'
 
 const MODEL_BUCKETS: { value: BenchLabsModelBucket; label: string }[] = [
-  { value: 'plugged-performance', label: 'Desempenho' },
-  { value: 'plugged-balanced', label: 'Equilibrado' },
+  { value: 'plugged', label: 'Na tomada' },
   { value: 'battery', label: 'Na bateria' },
 ]
 
@@ -58,9 +57,7 @@ export function ModelDetailDrawer({
   onClose,
   onSelectUser,
 }: ModelDetailDrawerProps) {
-  const [bucket, setBucket] = React.useState<BenchLabsModelBucket>(
-    'plugged-performance',
-  )
+  const [bucket, setBucket] = React.useState<BenchLabsModelBucket>('plugged')
   const [data, setData] = React.useState<ModelDetailResponse | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -106,7 +103,7 @@ export function ModelDetailDrawer({
     if (!slug) {
       setData(null)
       setError(null)
-      setBucket('plugged-performance')
+      setBucket('plugged')
     }
   }, [slug])
 
@@ -256,10 +253,14 @@ export function ModelDetailDrawer({
 
                 <div
                   role="tablist"
-                  aria-label="Modo de energia do modelo"
+                  aria-label="Energia do modelo"
                   className="flex items-center gap-1 rounded-xl border border-[#292141] bg-[#1B1430] p-1"
                 >
-                  {MODEL_BUCKETS.map((b) => {
+                  {MODEL_BUCKETS.filter(
+                    // Desktops never run on battery.
+                    (b) =>
+                      b.value !== 'battery' || data?.model.type !== 'DESKTOP',
+                  ).map((b) => {
                     const active = bucket === b.value
                     return (
                       <button
@@ -288,7 +289,7 @@ export function ModelDetailDrawer({
                   </div>
                 ) : dedupedTests.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[#352C51] bg-[#1B1430] px-4 py-6 text-center text-xs text-[#A49FBE]">
-                    Nenhum resultado aceito neste modo de energia ainda.
+                    Nenhum resultado aceito nesta condição de energia ainda.
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">

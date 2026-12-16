@@ -82,7 +82,7 @@ export function RankingEmptyState({
       </h3>
       <p className="max-w-md text-pretty text-sm text-[#A49FBE]">
         {hasFilters
-          ? 'Tente remover algum filtro de placa de vídeo, processador ou modo de energia para ver mais resultados da comunidade.'
+          ? 'Tente remover algum filtro de placa de vídeo, processador ou energia para ver mais resultados da comunidade.'
           : 'Seja o primeiro da comunidade a enviar uma nota para este teste usando o Bench Labs para Windows.'}
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
