@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 
 import { AlertPrice } from '@/components/alert-price'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,7 @@ import { Dialog, DialogTrigger } from '@/components/ui/dialog'
 import {
   type Discount,
   type Cashback,
+  type Category,
   type Coupon,
   type Product,
 } from '@/types'
@@ -18,6 +20,7 @@ import { priceCalculator } from '@/utils/price-calculator'
 interface UserProductAlertCard {
   subscribedPrice: number
   product: Pick<Product, 'id' | 'imageUrl' | 'slug' | 'name'> & {
+    category: Pick<Category, 'slug'>
     deals: {
       price: number
       availability: boolean
@@ -36,62 +39,66 @@ export function ProductAlertCard({
   return (
     <Dialog>
       <Card className="relative flex select-none flex-col overflow-hidden transition-colors hover:bg-muted/50">
-        <CardContent className="p-3 sm:space-y-3">
-          <CardTitle className="space-x-1 p-2 text-sm font-semibold">
-            <p className="line-clamp-2 ">{product.name}</p>
-          </CardTitle>
-          <div className="grid grid-cols-2 gap-x-3 text-sm text-muted-foreground">
-            <div className="flex h-full items-center">
-              <div className="relative mx-auto aspect-square w-full sm:w-8/12">
-                <Image
-                  src={product.imageUrl}
-                  alt={product.name}
-                  className="rounded-lg object-contain"
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                />
+        <Link href={`/${product.category.slug}/${product.slug}`}>
+          <CardContent className="p-3 sm:space-y-3">
+            <CardTitle className="space-x-1 p-2 text-sm font-semibold">
+              <p className="line-clamp-2 ">{product.name}</p>
+            </CardTitle>
+            <div className="grid grid-cols-2 gap-x-3 text-sm text-muted-foreground">
+              <div className="flex h-full items-center">
+                <div className="relative mx-auto aspect-square w-full sm:w-8/12">
+                  <Image
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="rounded-lg object-contain"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  />
+                </div>
+              </div>
+
+              <div className="col-span-1 flex flex-col justify-center space-y-1">
+                <div className="flex flex-col">
+                  <span>Preço atual</span>
+                  {bestDeal ? (
+                    <>
+                      {bestDeal.availability ? (
+                        <strong className="text-lg text-foreground">
+                          {priceFormatter.format(
+                            priceCalculator(
+                              bestDeal.price,
+                              bestDeal.coupon?.availability
+                                ? bestDeal.coupon
+                                : undefined,
+                              bestDeal.cashback?.value,
+                              bestDeal.discounts.map(
+                                (discount) => discount.discount,
+                              ),
+                            ) / 100,
+                          )}
+                        </strong>
+                      ) : (
+                        <strong className="text-destructive">
+                          Indisponível
+                        </strong>
+                      )}
+                    </>
+                  ) : (
+                    <strong className="text-warning">Não listado</strong>
+                  )}
+                </div>
+
+                <div className="flex flex-col">
+                  <span>Preço desejado</span>
+
+                  <strong className="text-lg text-foreground">
+                    {priceFormatter.format(subscribedPrice / 100)}
+                  </strong>
+                </div>
               </div>
             </div>
-
-            <div className="col-span-1 flex flex-col justify-center space-y-1">
-              <div className="flex flex-col">
-                <span>Preço atual</span>
-                {bestDeal ? (
-                  <>
-                    {bestDeal.availability ? (
-                      <strong className="text-lg text-foreground">
-                        {priceFormatter.format(
-                          priceCalculator(
-                            bestDeal.price,
-                            bestDeal.coupon?.availability
-                              ? bestDeal.coupon
-                              : undefined,
-                            bestDeal.cashback?.value,
-                            bestDeal.discounts.map(
-                              (discount) => discount.discount,
-                            ),
-                          ) / 100,
-                        )}
-                      </strong>
-                    ) : (
-                      <strong className="text-destructive">Indisponível</strong>
-                    )}
-                  </>
-                ) : (
-                  <strong className="text-warning">Não listado</strong>
-                )}
-              </div>
-
-              <div className="flex flex-col">
-                <span>Preço desejado</span>
-
-                <strong className="text-lg text-foreground">
-                  {priceFormatter.format(subscribedPrice / 100)}
-                </strong>
-              </div>
-            </div>
-          </div>
-        </CardContent>
+          </CardContent>
+        </Link>
 
         <CardFooter className="flex items-center justify-between p-3 pt-0">
           <DialogTrigger asChild>

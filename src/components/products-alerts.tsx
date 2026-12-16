@@ -4,6 +4,7 @@ import { gql, useSuspenseQuery } from '@apollo/client'
 
 import {
   type Cashback,
+  type Category,
   type Coupon,
   type Discount,
   type Product,
@@ -20,6 +21,9 @@ const GET_PRODUCTS_ALERTS = gql`
           name
           slug
           imageUrl
+          category {
+            slug
+          }
           deals {
             price
             availability
@@ -53,6 +57,7 @@ export function ProductsAlerts({ token }: ProductsAlertsProps) {
       subscribedProducts: {
         price: number
         product: Pick<Product, 'id' | 'imageUrl' | 'slug' | 'name'> & {
+          category: Pick<Category, 'slug'>
           deals: {
             price: number
             availability: boolean
