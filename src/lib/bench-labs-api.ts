@@ -11,7 +11,6 @@ import {
   type BenchLabsBucket,
   type BenchLabsCpuTier,
   type BenchLabsMachineType,
-  type BenchLabsModelBucket,
   type BenchLabsTestCode,
   type LeaderboardEntry,
   type LeaderboardFacetOption,
@@ -437,28 +436,25 @@ export async function getLeaderboard(
 }
 
 const getCachedModelDetail = unstable_cache(
-  async (
-    slug: string,
-    bucket: BenchLabsModelBucket,
-  ): Promise<ModelDetailResponse> => {
+  async (slug: string): Promise<ModelDetailResponse> => {
     const safeSlug = encodeURIComponent(slug)
     const [model, tests] = await Promise.all([
       labsGet<ModelDetailResponse['model']>(`/community/models/${safeSlug}`),
       labsGet<ModelDetailResponse['tests']>(
-        `/community/models/${safeSlug}/tests?bucket=${encodeURIComponent(bucket)}`,
+        // Every result together: the site does not split by power state.
+        `/community/models/${safeSlug}/tests?bucket=all`,
       ),
     ])
     return { model, tests }
   },
-  ['bench-labs-model-detail-v1', getLabsBaseUrl()],
+  ['bench-labs-model-detail-v2', getLabsBaseUrl()],
   { revalidate: CACHE_TTL_SECONDS },
 )
 
 export async function getModelDetail(
   slug: string,
-  bucket: BenchLabsModelBucket = 'plugged',
 ): Promise<ModelDetailResponse> {
-  return getCachedModelDetail(slug, bucket)
+  return getCachedModelDetail(slug)
 }
 
 const getCachedUserProfile = unstable_cache(

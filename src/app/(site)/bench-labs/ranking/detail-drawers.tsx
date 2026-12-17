@@ -28,17 +28,11 @@ import {
   getScoreMeta,
   getTestMeta,
   normalizeGpuLabel,
-  type BenchLabsModelBucket,
   type LeaderboardEntry,
   type ModelDetailResponse,
   type UserProfileResponse,
 } from '@/lib/bench-labs-catalog'
 import { cn } from '@/lib/utils'
-
-const MODEL_BUCKETS: { value: BenchLabsModelBucket; label: string }[] = [
-  { value: 'plugged', label: 'Na tomada' },
-  { value: 'battery', label: 'Na bateria' },
-]
 
 interface ModelDetailDrawerProps {
   slug: string | null
@@ -57,7 +51,6 @@ export function ModelDetailDrawer({
   onClose,
   onSelectUser,
 }: ModelDetailDrawerProps) {
-  const [bucket, setBucket] = React.useState<BenchLabsModelBucket>('plugged')
   const [data, setData] = React.useState<ModelDetailResponse | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -69,10 +62,9 @@ export function ModelDetailDrawer({
     setLoading(true)
     setError(null)
 
-    fetch(
-      `/api/bench-labs/models/${encodeURIComponent(slug)}?bucket=${encodeURIComponent(bucket)}`,
-      { signal: controller.signal },
-    )
+    fetch(`/api/bench-labs/models/${encodeURIComponent(slug)}`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const body = (await res.json()) as ModelDetailResponse & {
           message?: string
@@ -97,13 +89,12 @@ export function ModelDetailDrawer({
       })
 
     return () => controller.abort()
-  }, [slug, bucket, reloadNonce])
+  }, [slug, reloadNonce])
 
   React.useEffect(() => {
     if (!slug) {
       setData(null)
       setError(null)
-      setBucket('plugged')
     }
   }, [slug])
 
@@ -251,37 +242,6 @@ export function ModelDetailDrawer({
                   </span>
                 </div>
 
-                <div
-                  role="tablist"
-                  aria-label="Energia do modelo"
-                  className="flex items-center gap-1 rounded-xl border border-[#292141] bg-[#1B1430] p-1"
-                >
-                  {MODEL_BUCKETS.filter(
-                    // Desktops never run on battery.
-                    (b) =>
-                      b.value !== 'battery' || data?.model.type !== 'DESKTOP',
-                  ).map((b) => {
-                    const active = bucket === b.value
-                    return (
-                      <button
-                        key={b.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setBucket(b.value)}
-                        className={cn(
-                          'flex h-8 flex-1 items-center justify-center rounded-lg text-xs transition-colors',
-                          active
-                            ? 'bg-[#7B3FE4] font-bold text-white'
-                            : 'font-medium text-[#A49FBE] hover:text-[#F5F2F9]',
-                        )}
-                      >
-                        {b.label}
-                      </button>
-                    )
-                  })}
-                </div>
-
                 {loading ? (
                   <div className="flex flex-col gap-2">
                     <div className="h-16 animate-pulse rounded-xl bg-[#1B1430]" />
@@ -289,7 +249,7 @@ export function ModelDetailDrawer({
                   </div>
                 ) : dedupedTests.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[#352C51] bg-[#1B1430] px-4 py-6 text-center text-xs text-[#A49FBE]">
-                    Nenhum resultado aceito nesta condição de energia ainda.
+                    Nenhum resultado aceito para este modelo ainda.
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">

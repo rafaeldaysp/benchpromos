@@ -7,7 +7,6 @@ import {
   Download,
   FlaskConical,
   X,
-  Zap,
 } from 'lucide-react'
 import Link from 'next/link'
 import * as React from 'react'
@@ -32,7 +31,6 @@ import {
   CPU_TIERS,
   EXTRA_TESTS,
   HEAVY_TESTS,
-  POWER_BUCKETS,
   PRIMARY_TESTS,
   formatCpuShort,
   formatHardwareChips,
@@ -42,7 +40,6 @@ import {
   getTestMeta,
   isBatteryResult,
   normalizeGpuLabel,
-  type BenchLabsBucket,
   type BenchLabsCpuTier,
   type BenchLabsMachineType,
   type BenchLabsTestCode,
@@ -61,7 +58,6 @@ import {
 export interface RankingFiltersState {
   test: BenchLabsTestCode
   variant: string
-  bucket: BenchLabsBucket
   type: BenchLabsMachineType | ''
   key: string
   gpu: string
@@ -132,7 +128,6 @@ export function RankingClient({
     const params = new URLSearchParams()
     if (filters.test !== 'gpu') params.set('teste', filters.test)
     if (filters.variant) params.set('versao', filters.variant)
-    if (filters.bucket !== 'all') params.set('energia', filters.bucket)
     if (filters.type) params.set('tipo', filters.type)
     if (filters.key) params.set('chave', filters.key)
     if (filters.gpu) params.set('gpu', filters.gpu)
@@ -157,7 +152,6 @@ export function RankingClient({
 
     const params = new URLSearchParams()
     if (filters.variant) params.set('variant', filters.variant)
-    if (filters.bucket !== 'all') params.set('bucket', filters.bucket)
     if (filters.type) params.set('type', filters.type)
     if (filters.key) params.set('key', filters.key)
     if (filters.gpu) params.set('gpu', filters.gpu)
@@ -222,11 +216,11 @@ export function RankingClient({
   )
 
   const hasActiveHardwareFilters = Boolean(
-    filters.type || filters.gpu || filters.cpuTier || filters.bucket !== 'all',
+    filters.type || filters.gpu || filters.cpuTier,
   )
 
   const handleSelectTest = (nextTest: BenchLabsTestCode) => {
-    // Hardware filters (type, GPU, CPU, power) carry over between tests;
+    // Hardware filters (type, GPU, CPU) carry over between tests;
     // only test-specific state (variant, score key, page) resets.
     setFilters((prev) => ({
       ...prev,
@@ -240,7 +234,6 @@ export function RankingClient({
   const handleClearFilters = () => {
     setFilters((prev) => ({
       ...prev,
-      bucket: 'all',
       type: '',
       gpu: '',
       cpuTier: '',
@@ -309,12 +302,7 @@ export function RankingClient({
   const filterSummaryText = React.useMemo(() => {
     if (!data || error) return null
     const machineWord = data.total === 1 ? 'computador' : 'computadores'
-    if (
-      filters.gpu ||
-      filters.cpuTier ||
-      filters.type ||
-      filters.bucket !== 'all'
-    ) {
+    if (filters.gpu || filters.cpuTier || filters.type) {
       const qualifiers: string[] = []
       if (filters.gpu) qualifiers.push(`com ${filters.gpu}`)
       if (selectedCpuTierLabel) qualifiers.push(selectedCpuTierLabel)
@@ -330,7 +318,6 @@ export function RankingClient({
     filters.gpu,
     filters.cpuTier,
     filters.type,
-    filters.bucket,
     selectedCpuTierLabel,
   ])
 
@@ -482,7 +469,7 @@ export function RankingClient({
             </DropdownMenu>
           </div>
 
-          {/* Row 2: Machine Type + GPU + CPU + Power Mode */}
+          {/* Row 2: Machine Type + GPU + CPU */}
           <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3">
             {/* Segmented Machine Type */}
             <div
@@ -603,54 +590,6 @@ export function RankingClient({
                       className="rounded-lg focus:bg-[#292141] focus:text-[#FFE500]"
                     >
                       {tier.label} ({tier.count})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Power Mode Select */}
-              <Select
-                value={filters.bucket}
-                onValueChange={(val) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    bucket: val as BenchLabsBucket,
-                    page: 1,
-                  }))
-                }
-              >
-                <SelectTrigger
-                  aria-label="Filtrar por modo de energia"
-                  className={cn(
-                    'col-span-2 h-[38px] w-full gap-2 rounded-full px-3.5 text-xs sm:col-span-1 sm:h-[42px] sm:w-auto sm:min-w-[252px] sm:px-4 sm:text-[13px]',
-                    filters.bucket !== 'all'
-                      ? 'border-[#FFE500]/60 bg-[#1E1635] font-bold text-[#FFE500]'
-                      : 'border-[#292141] bg-[#151026] font-medium text-[#F5F2F9] hover:border-[#3A2F5C]',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-2 truncate">
-                    <Zap
-                      className={cn(
-                        'size-3.5 shrink-0',
-                        filters.bucket !== 'all'
-                          ? 'text-[#FFE500]'
-                          : 'text-[#A49FBE]',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">
-                      <SelectValue />
-                    </span>
-                  </span>
-                </SelectTrigger>
-                <SelectContent className="rounded-[14px] border-[#3A2F5C] bg-[#161026] text-[#F5F2F9]">
-                  {POWER_BUCKETS.map((b) => (
-                    <SelectItem
-                      key={b.value}
-                      value={b.value}
-                      className="rounded-lg focus:bg-[#292141] focus:text-[#FFE500]"
-                    >
-                      {b.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

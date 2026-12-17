@@ -3,7 +3,6 @@ import { type Metadata } from 'next'
 import { BenchLabsApiError, getLeaderboard } from '@/lib/bench-labs-api'
 import {
   isValidTestCode,
-  parseBucket,
   type BenchLabsCpuTier,
   type BenchLabsMachineType,
   type BenchLabsTestCode,
@@ -43,8 +42,6 @@ export default async function BenchLabsRankingPage({
   const test: BenchLabsTestCode =
     rawTest && isValidTestCode(rawTest) ? rawTest : 'gpu'
 
-  const bucket = parseBucket(readSingle(searchParams.energia))
-
   const rawType = readSingle(searchParams.tipo)
   const type: BenchLabsMachineType | '' =
     rawType === 'notebook' || rawType === 'desktop' ? rawType : ''
@@ -63,7 +60,6 @@ export default async function BenchLabsRankingPage({
   const initialFilters: RankingFiltersState = {
     test,
     variant,
-    bucket,
     type,
     key,
     gpu,
@@ -78,7 +74,6 @@ export default async function BenchLabsRankingPage({
     initialData = await getLeaderboard({
       test,
       variant: variant || undefined,
-      bucket,
       type: type || undefined,
       key: key || undefined,
       gpu: gpu || undefined,

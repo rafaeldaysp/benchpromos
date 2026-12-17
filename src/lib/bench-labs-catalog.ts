@@ -20,8 +20,6 @@ export type BenchLabsTestCode =
 // apps like Armoury Crate or Vantage override it), only on charger vs battery.
 export type BenchLabsBucket = 'all' | 'plugged' | 'battery'
 
-export type BenchLabsModelBucket = Exclude<BenchLabsBucket, 'all'>
-
 export type BenchLabsMachineType = 'notebook' | 'desktop'
 
 export type BenchLabsCpuTier = 'linha-9' | 'linha-7' | 'linha-5' | 'outros'
@@ -330,25 +328,6 @@ export function getScoreMeta(testCode: string, key?: string | null) {
   )
 }
 
-export const POWER_BUCKETS: {
-  value: BenchLabsBucket
-  label: string
-  shortLabel: string
-}[] = [
-  { value: 'all', label: 'Energia: Todos', shortLabel: 'Todos' },
-  { value: 'plugged', label: 'Na tomada', shortLabel: 'Na tomada' },
-  { value: 'battery', label: 'Na bateria', shortLabel: 'Na bateria' },
-]
-
-/** Reads an `energia` URL value, mapping old power-plan links to `plugged`. */
-export function parseBucket(raw: string | undefined): BenchLabsBucket {
-  if (raw === 'plugged' || raw === 'battery') return raw
-  if (raw === 'plugged-performance' || raw === 'plugged-balanced') {
-    return 'plugged'
-  }
-  return 'all'
-}
-
 export const CPU_TIERS: {
   id: BenchLabsCpuTier
   label: string
@@ -553,7 +532,7 @@ export interface ModelDetailResponse {
     }
   }
   tests: {
-    bucket: BenchLabsModelBucket
+    bucket: BenchLabsBucket
     items: {
       test: string
       testVersion: number

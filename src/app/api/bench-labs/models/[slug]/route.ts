@@ -1,12 +1,9 @@
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
 
 import { BenchLabsApiError, getModelDetail } from '@/lib/bench-labs-api'
 
-const bucketSchema = z.enum(['plugged', 'battery']).default('plugged')
-
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: { slug: string } },
 ) {
   const { slug } = context.params
@@ -17,19 +14,8 @@ export async function GET(
     )
   }
 
-  const { searchParams } = new URL(request.url)
-  const parsedBucket = bucketSchema.safeParse(
-    searchParams.get('bucket') || undefined,
-  )
-  if (!parsedBucket.success) {
-    return NextResponse.json(
-      { code: 'validation_failed', message: 'Modo de energia inválido.' },
-      { status: 400 },
-    )
-  }
-
   try {
-    const data = await getModelDetail(slug, parsedBucket.data)
+    const data = await getModelDetail(slug)
     return NextResponse.json(data, {
       status: 200,
       headers: {
