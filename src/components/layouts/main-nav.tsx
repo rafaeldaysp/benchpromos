@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-import Logo from '@/assets/logo-natalina.svg'
+import Logo from '@/assets/logo-benchpromos.svg'
 // import LogoXmas from '@/assets/logo-natalina.svg'
 import {
   NavigationMenu,

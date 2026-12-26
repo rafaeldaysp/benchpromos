@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import * as React from 'react'
 
-import Logo from '@/assets/logo-natalina.svg'
+import Logo from '@/assets/logo-benchpromos.svg'
 // import LogoXmas from '@/assets/logo-natalina.svg'
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'

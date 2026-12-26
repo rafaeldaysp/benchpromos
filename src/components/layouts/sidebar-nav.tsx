@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 
-import Logo from '@/assets/logo-natalina.svg'
+import Logo from '@/assets/logo-benchpromos.svg'
 // import LogoXmas from '@/assets/logo-natalina.svg'
 import { Icons } from '@/components/icons'
 import { ScrollArea } from '@/components/ui/scroll-area'

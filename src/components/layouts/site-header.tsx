@@ -5,8 +5,6 @@ import { Combobox } from '@/components/combobox'
 import { ModeToggle } from '@/components/mode-toggle'
 import { buttonVariants } from '@/components/ui/button'
 import { UserAccountNav } from '@/components/user-account-nav'
-import { ChristmasLights } from './christmas'
-import { ChristmasMotion } from './christmas-motion'
 import { MainNav } from './main-nav'
 import { getClient } from '@/lib/apollo'
 import { type Category } from '@/types'
@@ -23,7 +21,7 @@ const GET_CATEGORIES = gql`
   }
 `
 
-export async function SiteHeader({ christmas }: { christmas: boolean }) {
+export async function SiteHeader() {
   const user = await getCurrentUser()
 
   const { data } = await getClient().query<{
@@ -43,7 +41,6 @@ export async function SiteHeader({ christmas }: { christmas: boolean }) {
         <div className="flex min-w-0 flex-1 justify-end">
           <nav className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-2.5">
             <Combobox />
-            {christmas && <ChristmasMotion />}
 
             {user ? (
               <UserAccountNav user={user} />
@@ -64,9 +61,7 @@ export async function SiteHeader({ christmas }: { christmas: boolean }) {
           </nav>
         </div>
       </div>
-      <div className="relative h-1 w-full bg-gradient-to-r from-background via-primary to-background">
-        {christmas && <ChristmasLights />}
-      </div>
+      <div className="h-1 w-full bg-gradient-to-r from-background via-primary to-background" />
     </header>
   )
 }
