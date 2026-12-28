@@ -15,6 +15,7 @@ export type BenchLabsTestCode =
   | 'p_programacao'
   | 'p_design'
   | 'p_video'
+  | 'quackkart'
 
 // The Windows power plan is not shown on the site (it is unreliable: brand
 // apps like Armoury Crate or Vantage override it), only on charger vs battery.
@@ -40,6 +41,8 @@ export interface BenchLabsTestMeta {
   group: 'primary' | 'extra' | 'heavy'
   primaryScore: BenchLabsScoreOption
   secondaryScores: BenchLabsScoreOption[]
+  /** Fixed variants, always shown in this order even before any result. */
+  variants?: { codes: string[]; label: string }
 }
 
 export const BENCH_LABS_TESTS: BenchLabsTestMeta[] = [
@@ -57,6 +60,22 @@ export const BENCH_LABS_TESTS: BenchLabsTestMeta[] = [
       higherIsBetter: true,
     },
     secondaryScores: [],
+  },
+  {
+    code: 'quackkart',
+    label: 'Quack Kart',
+    shortLabel: 'Quack Kart',
+    rankingTitle: 'Ranking do Quack Kart',
+    group: 'primary',
+    primaryScore: {
+      key: 'fps',
+      label: 'FPS médio',
+      unit: 'fps',
+      shortUnit: 'fps',
+      higherIsBetter: true,
+    },
+    secondaryScores: [],
+    variants: { codes: ['baixo', 'medio', 'alto'], label: 'Qualidade' },
   },
   {
     code: 'cpu',
@@ -409,6 +428,7 @@ export function formatVariantLabel(variant: string): string {
   if (v === '4k-60') return '4K · 60 s'
   if (v === 'rapido') return 'Rápido'
   if (v === 'completo') return 'Completo'
+  if (v === 'medio') return 'Médio'
   if (/^\d+$/.test(v)) return `${v} min`
 
   const qhdMatch = /^(qhd|fhd|uhd|4k)-(\d+)$/.exec(v)

@@ -211,8 +211,13 @@ export function RankingClient({
   const activeVariant = data?.variant ?? filters.variant
 
   const visibleVariants = React.useMemo(
-    () => (data?.variants ?? []).filter((v) => v.variant !== ''),
-    [data?.variants],
+    () =>
+      testMeta.variants?.codes.map((variant) => ({
+        variant,
+        machines:
+          data?.variants.find((v) => v.variant === variant)?.machines ?? 0,
+      })) ?? (data?.variants ?? []).filter((v) => v.variant !== ''),
+    [data?.variants, testMeta],
   )
 
   const hasActiveHardwareFilters = Boolean(
@@ -603,7 +608,7 @@ export function RankingClient({
               {visibleVariants.length > 1 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="hidden text-[13px] font-medium text-[#A49FBE] sm:inline">
-                    Versão do teste
+                    {testMeta.variants?.label ?? 'Versão do teste'}
                   </span>
                   {visibleVariants.map((v) => {
                     const active = v.variant === activeVariant
